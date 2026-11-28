@@ -35,6 +35,23 @@ entries:
     max_geo_level: national
     contract_sql_only: true
 
+  # FAOSTAT national series: yield (t/ha) and area harvested (ha) share the production aggregate.
+  - measure: yield
+    geo_grain: country
+    time_grain: year
+    table: agg_production_country_year
+    template: mart_country_series
+    max_geo_level: national
+    contract_sql_only: true
+
+  - measure: area_harvested
+    geo_grain: country
+    time_grain: year
+    table: agg_production_country_year
+    template: mart_country_series
+    max_geo_level: national
+    contract_sql_only: true
+
   - measure: yield
     geo_grain: country
     time_grain: season

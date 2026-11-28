@@ -390,6 +390,12 @@ def grain_window_line(contract: TurnContract | None, ontology: dict[str, Any] | 
         parts.append(", ".join(entities[:2]))
     if contract and contract.measure_id:
         parts.insert(0, contract.measure_id.replace("_", " "))
+    if contract and contract.requested_geo_grain:
+        level = "district" if contract.requested_geo_grain == "admin2" else "province or region"
+        parts.append(
+            f"{level}-level figures are not in the data; give the national figures and say in "
+            f"one sentence that a {level} breakdown is not available"
+        )
     return "; ".join(dict.fromkeys(p for p in parts if p))
 
 

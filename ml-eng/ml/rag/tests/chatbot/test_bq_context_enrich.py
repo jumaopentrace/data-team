@@ -376,6 +376,9 @@ def test_ranking_consolidation() -> None:
     assert "Provenance:" not in content
     assert "sql_source=" not in content
     assert "1. South Africa" in content
+    # The header describes the ranking: the leader is not presented as a filter or the value.
+    header = content.split("Ranked results")[0]
+    assert "South Africa" not in header and "Value:" not in header
 
 
 @pytest.mark.usefixtures("no_trend_companion")

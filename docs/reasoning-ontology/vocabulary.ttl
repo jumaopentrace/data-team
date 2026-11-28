@@ -1,0 +1,158 @@
+@prefix ot: <urn:opentrace:reasoning:> .
+@prefix dom: <urn:opentrace:domain:> .
+@prefix ind: <urn:opentrace:indicator:> .
+@prefix unit: <urn:opentrace:unit:> .
+@prefix kind: <urn:opentrace:quantity:> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# These 24 thematic domains preserve the proposal's scope. They are not the
+# warehouse's 15 routing classes, and no equivalence between their codes is implied.
+dom:PROD a ot:Domain ; skos:prefLabel "Production and yield"@en .
+dom:MKT a ot:Domain ; skos:prefLabel "Markets and prices"@en .
+dom:INP a ot:Domain ; skos:prefLabel "Input use"@en .
+dom:CLIM a ot:Domain ; skos:prefLabel "Environment and climate"@en .
+dom:ECON a ot:Domain ; skos:prefLabel "Economics and livelihoods"@en .
+dom:RES a ot:Domain ; skos:prefLabel "Resilience and adaptation"@en .
+dom:TECH a ot:Domain ; skos:prefLabel "Technology and innovation"@en .
+dom:MACC a ot:Domain ; skos:prefLabel "Market access and infrastructure"@en .
+dom:NUT a ot:Domain ; skos:prefLabel "Nutrition and food security"@en .
+dom:POL a ot:Domain ; skos:prefLabel "Policy and institutions"@en .
+dom:FSVC a ot:Domain ; skos:prefLabel "Food systems and value chains"@en .
+dom:LAND a ot:Domain ; skos:prefLabel "Land use and soil health"@en .
+dom:GYI a ot:Domain ; skos:prefLabel "Gender, youth and inclusion"@en .
+dom:HUM a ot:Domain ; skos:prefLabel "Humanitarian and agricultural emergencies"@en .
+dom:INV a ot:Domain ; skos:prefLabel "Investment readiness and enterprise"@en .
+dom:LIV a ot:Domain ; skos:prefLabel "Livestock and animal health"@en .
+dom:FISH a ot:Domain ; skos:prefLabel "Fisheries and aquaculture"@en .
+dom:PEST a ot:Domain ; skos:prefLabel "Crop pests and diseases"@en .
+dom:EVT a ot:Domain ; skos:prefLabel "Policy, programme and trade events"@en .
+dom:CONF a ot:Domain ; skos:prefLabel "Conflict, security and displacement"@en .
+dom:FIN a ot:Domain ; skos:prefLabel "Agricultural finance and macroeconomics"@en .
+dom:ENRG a ot:Domain ; skos:prefLabel "Rural energy and digital infrastructure"@en .
+dom:DEM a ot:Domain ; skos:prefLabel "Demography and labour"@en .
+dom:WATR a ot:Domain ; skos:prefLabel "Water and irrigation"@en .
+
+kind:Mass a ot:QuantityKind .
+kind:Area a ot:QuantityKind .
+kind:Yield a ot:QuantityKind .
+kind:Share a ot:QuantityKind .
+kind:Price a ot:QuantityKind .
+kind:People a ot:QuantityKind .
+kind:Animals a ot:QuantityKind .
+kind:Length a ot:QuantityKind .
+kind:ValuePerWorker a ot:QuantityKind .
+kind:Classification a ot:QuantityKind .
+
+# Factors are for the declared reference unit, never for a price denominator.
+# Currency conversion and commodity/package conversion require separate,
+# dated transformations with evidence; USD is context-dependent for comparison.
+unit:kg a ot:Unit ; skos:prefLabel "kilogram"@en ; ot:quantityKind kind:Mass ;
+    ot:contextDependent false ; ot:referenceUnit unit:kg ;
+    ot:conversionMultiplier "1"^^xsd:decimal ; ot:conversionOffset "0"^^xsd:decimal ; ot:reviewStatus ot:Reviewed .
+unit:t a ot:Unit ; skos:prefLabel "tonne"@en ; ot:quantityKind kind:Mass ;
+    ot:contextDependent false ; ot:referenceUnit unit:kg ;
+    ot:conversionMultiplier "1000"^^xsd:decimal ; ot:conversionOffset "0"^^xsd:decimal ; ot:reviewStatus ot:Reviewed .
+unit:ha a ot:Unit ; skos:prefLabel "hectare"@en ; ot:quantityKind kind:Area ;
+    ot:contextDependent false ; ot:referenceUnit unit:ha ;
+    ot:conversionMultiplier "1"^^xsd:decimal ; ot:conversionOffset "0"^^xsd:decimal ; ot:reviewStatus ot:Reviewed .
+unit:t_per_ha a ot:Unit ; skos:prefLabel "tonnes per hectare"@en ; ot:quantityKind kind:Yield ;
+    ot:contextDependent false ; ot:referenceUnit unit:t_per_ha ;
+    ot:conversionMultiplier "1"^^xsd:decimal ; ot:conversionOffset "0"^^xsd:decimal ; ot:reviewStatus ot:Reviewed .
+unit:kg_per_ha a ot:Unit ; skos:prefLabel "kilograms per hectare"@en ; ot:quantityKind kind:Yield ;
+    ot:contextDependent false ; ot:referenceUnit unit:t_per_ha ;
+    ot:conversionMultiplier "0.001"^^xsd:decimal ; ot:conversionOffset "0"^^xsd:decimal ; ot:reviewStatus ot:Reviewed .
+unit:percent a ot:Unit ; skos:prefLabel "percent"@en ; ot:quantityKind kind:Share ;
+    ot:contextDependent false ; ot:referenceUnit unit:percent ;
+    ot:conversionMultiplier "1"^^xsd:decimal ; ot:conversionOffset "0"^^xsd:decimal ; ot:reviewStatus ot:Reviewed .
+unit:person a ot:Unit ; skos:prefLabel "person"@en ; ot:quantityKind kind:People ;
+    ot:contextDependent false ; ot:reviewStatus ot:Reviewed .
+unit:head a ot:Unit ; skos:prefLabel "head of livestock"@en ; ot:quantityKind kind:Animals ;
+    ot:contextDependent false ; ot:reviewStatus ot:Reviewed .
+unit:mm a ot:Unit ; skos:prefLabel "millimetre"@en ; ot:quantityKind kind:Length ;
+    ot:contextDependent false ; ot:reviewStatus ot:Reviewed .
+unit:USD_per_kg a ot:Unit ; skos:prefLabel "US dollars per kilogram"@en ; ot:quantityKind kind:Price ;
+    ot:contextDependent true ; ot:reviewStatus ot:Reviewed .
+unit:constant2015USD_per_worker a ot:Unit ; skos:prefLabel "constant 2015 US dollars per worker"@en ;
+    ot:quantityKind kind:ValuePerWorker ; ot:contextDependent true ; ot:reviewStatus ot:Reviewed .
+
+# Three fully specified physical-production definitions used by the validated
+# reference example. Reviewed here means reference-definition review, not
+# approval of every warehouse row or of the unverified 214-indicator workbook.
+ind:production_quantity a ot:Indicator ;
+    skos:prefLabel "Production quantity"@en ;
+    skos:definition "Mass of the specified commodity and product form produced within the stated place and reporting interval, using the named source method."@en ;
+    ot:domain dom:PROD ; ot:quantityKind kind:Mass ;
+    ot:permittedUnit unit:t, unit:kg ; ot:statisticType ot:Extensive ;
+    ot:aggregationPolicy ot:SumDisjoint ; ot:requiresCommodity true ;
+    ot:minimum "0"^^xsd:decimal ; ot:reviewStatus ot:Reviewed .
+ind:harvested_area a ot:Indicator ;
+    skos:prefLabel "Harvested area"@en ;
+    skos:definition "Area harvested for the specified commodity and harvest accounting period; distinct from planted area, total cropland, and unique physical land area across multiple harvests."@en ;
+    ot:domain dom:PROD ; ot:quantityKind kind:Area ;
+    ot:permittedUnit unit:ha ; ot:statisticType ot:Extensive ;
+    ot:aggregationPolicy ot:SumDisjoint ; ot:requiresCommodity true ;
+    ot:minimum "0"^^xsd:decimal ; ot:reviewStatus ot:Reviewed .
+ind:yield a ot:Indicator ;
+    skos:prefLabel "Yield per harvested area"@en ;
+    skos:definition "Production mass divided by corresponding harvested area for the same source, method, commodity form, place, and harvest period. An aggregate is the ratio of corresponding sums."@en ;
+    ot:domain dom:PROD ; ot:quantityKind kind:Yield ;
+    ot:permittedUnit unit:t_per_ha, unit:kg_per_ha ; ot:statisticType ot:Intensive ;
+    ot:aggregationPolicy ot:RatioOfSums ; ot:requiresCommodity true ;
+    ot:minimum "0"^^xsd:decimal ; ot:reviewStatus ot:Reviewed .
+
+# Additional definitions illustrate extension contracts. Draft entries cannot
+# serve observations under shapes.ttl until reviewed against source metadata.
+ind:retail_price a ot:Indicator ; skos:prefLabel "Retail commodity price"@en ;
+    skos:definition "Retail price per specified quantity and quality in a named market, currency basis and reporting interval; not an exchange rate, producer price, or export unit value."@en ;
+    ot:domain dom:MKT ; ot:quantityKind kind:Price ; ot:permittedUnit unit:USD_per_kg ;
+    ot:statisticType ot:Intensive ; ot:aggregationPolicy ot:NoAggregation ;
+    ot:requiresCommodity true ; ot:minimum "0"^^xsd:decimal ; ot:reviewStatus ot:Draft .
+ind:agricultural_employment_share a ot:Indicator ; skos:prefLabel "Agricultural employment share"@en ;
+    skos:definition "Agricultural employment divided by total employment in the same population and labour classification, multiplied by 100; distinct from employment across the whole agrifood system."@en ;
+    ot:domain dom:DEM ; ot:quantityKind kind:Share ; ot:permittedUnit unit:percent ;
+    ot:statisticType ot:Intensive ; ot:aggregationPolicy ot:RatioOfSums ;
+    ot:requiresCommodity false ; ot:minimum "0"^^xsd:decimal ; ot:maximum "100"^^xsd:decimal ; ot:reviewStatus ot:Draft .
+ind:agrifood_employment_share a ot:Indicator ; skos:prefLabel "Agrifood system employment share"@en ;
+    skos:definition "Employment in agriculture and source-defined non-agricultural agrifood activities divided by total employment in the same population, multiplied by 100. Comparability requires the same activity boundary and denominator."@en ;
+    ot:domain dom:DEM, dom:FSVC ; ot:quantityKind kind:Share ; ot:permittedUnit unit:percent ;
+    ot:statisticType ot:Intensive ; ot:aggregationPolicy ot:RatioOfSums ;
+    ot:requiresCommodity false ; ot:minimum "0"^^xsd:decimal ; ot:maximum "100"^^xsd:decimal ; ot:reviewStatus ot:Draft .
+ind:labour_productivity a ot:Indicator ; skos:prefLabel "Agricultural value added per worker"@en ;
+    skos:definition "Agricultural value added at the specified constant-price basis divided by agricultural workers; neither crop yield nor household income."@en ;
+    ot:domain dom:ECON, dom:DEM ; ot:quantityKind kind:ValuePerWorker ; ot:permittedUnit unit:constant2015USD_per_worker ;
+    ot:statisticType ot:Intensive ; ot:aggregationPolicy ot:RatioOfSums ; ot:requiresCommodity false ; ot:reviewStatus ot:Draft .
+ind:methane_emissions a ot:Indicator ; skos:prefLabel "Methane emissions mass"@en ;
+    skos:definition "Mass of methane emitted by the declared inventory category and accounting boundary during an interval. No species attribution or CO2-equivalent conversion is implied."@en ;
+    ot:domain dom:CLIM, dom:LIV ; ot:quantityKind kind:Mass ; ot:permittedUnit unit:t, unit:kg ;
+    ot:statisticType ot:Extensive ; ot:aggregationPolicy ot:SumDisjoint ; ot:requiresCommodity false ; ot:reviewStatus ot:Draft .
+ind:ipc3plus_population a ot:Indicator ; skos:prefLabel "Population in IPC Phase 3 or above"@en ;
+    skos:definition "Assessed population in IPC phases 3, 4 and 5 for an identified analysis period, scenario and assessed geography; not a count of all residents or a phase score."@en ;
+    ot:domain dom:NUT, dom:HUM ; ot:quantityKind kind:People ; ot:permittedUnit unit:person ;
+    ot:statisticType ot:Extensive ; ot:aggregationPolicy ot:SumDisjoint ;
+    ot:requiresCommodity false ; ot:minimum "0"^^xsd:decimal ; ot:reviewStatus ot:Draft .
+ind:rainfall_total a ot:Indicator ; skos:prefLabel "Accumulated precipitation depth"@en ;
+    skos:definition "Precipitation depth accumulated over the stated interval using an identified station or spatial averaging method. Temporal summation and spatial averaging require different contracts."@en ;
+    ot:domain dom:CLIM, dom:WATR ; ot:quantityKind kind:Length ; ot:permittedUnit unit:mm ;
+    ot:statisticType ot:Intensive ; ot:aggregationPolicy ot:NoAggregation ;
+    ot:requiresCommodity false ; ot:minimum "0"^^xsd:decimal ; ot:reviewStatus ot:Draft .
+ind:livestock_population a ot:Indicator ; skos:prefLabel "Livestock population"@en ;
+    skos:definition "Count of specified livestock at a reference instant and geography; a stock, not annual production or a sum of monthly populations."@en ;
+    ot:domain dom:LIV ; ot:quantityKind kind:Animals ; ot:permittedUnit unit:head ;
+    ot:statisticType ot:Stock ; ot:aggregationPolicy ot:NoAggregation ;
+    ot:requiresCommodity true ; ot:minimum "0"^^xsd:decimal ; ot:reviewStatus ot:Draft .
+ind:ipc_phase a ot:Indicator ; skos:prefLabel "IPC area phase classification"@en ;
+    skos:definition "Ordinal area classification from an identified IPC analysis; phase identifiers are categories and must not be averaged as measurements."@en ;
+    ot:domain dom:NUT ; ot:quantityKind kind:Classification ; ot:categoryScheme ot:IPCPhaseScheme ;
+    ot:statisticType ot:Ordinal ; ot:aggregationPolicy ot:NoAggregation ;
+    ot:requiresCommodity false ; ot:reviewStatus ot:Draft .
+
+ot:IPCPhaseScheme a skos:ConceptScheme .
+ot:IPC1 a skos:Concept ; skos:prefLabel "Minimal"@en ; skos:inScheme ot:IPCPhaseScheme .
+ot:IPC2 a skos:Concept ; skos:prefLabel "Stressed"@en ; skos:inScheme ot:IPCPhaseScheme .
+ot:IPC3 a skos:Concept ; skos:prefLabel "Crisis"@en ; skos:inScheme ot:IPCPhaseScheme .
+ot:IPC4 a skos:Concept ; skos:prefLabel "Emergency"@en ; skos:inScheme ot:IPCPhaseScheme .
+ot:IPC5 a skos:Concept ; skos:prefLabel "Famine"@en ; skos:inScheme ot:IPCPhaseScheme .
+
+ot:YieldRule a ot:Rule ; ot:ruleVersion "1.0.0" ; ot:reviewStatus ot:Reviewed ;
+    ot:expression "sum(aligned production in t) / sum(aligned harvested area in ha); denominator > 0" .

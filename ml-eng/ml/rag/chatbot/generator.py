@@ -21,6 +21,7 @@ from ml.rag.llm_chat import (
     llm_default_timeout_s,
     llm_model_id,
 )
+from ml.rag.chatbot.answer_scope import ECONOMY_ADDENDUM
 from ml.rag.chatbot.plan_policy import model_for_plan
 
 from ml.rag.chat_history import normalize_messages, truncate_chat_history
@@ -347,6 +348,8 @@ class GenerationResult:
     generate_input_chars: int | None = None
     cited_document_requirements: tuple[str, ...] = ()
     error: str | None = None
+    # The answer opens with tables rendered straight from warehouse rows.
+    verified_tables: bool = False
 
 
 EvidenceTier = Literal["strong", "partial", "empty"]
@@ -1031,10 +1034,14 @@ def _format_source_citation(item: dict[str, Any]) -> str | None:
         return None
 
     if kind in ("ota_insight", "ota_metric"):
+        # Ingestion copies the whole chunk into metric_text when a record has no metric,
+        # so only a short, single-line metric name that differs from the insight is a title.
         name = str(meta.get("metric_text") or meta.get("title") or meta.get("label") or "").strip()
-        if name:
-            return f"[OTA Insight] {name} \u2014 OpenTrace OTA"
-        return None
+        if (len(name) > 120 or "\n" in name or "{" in name or '"' in name
+                or name == str(meta.get("insight_text") or "").strip() or _looks_like_body_prose(name)):
+            name = ""
+        place = str(meta.get("geo_country_primary") or "").strip()
+        return " \u2014 ".join(part for part in ("[OTA Insight] OpenTrace OTA", name, place) if part)
 
     if kind == "web_wikipedia":
         title = str(meta.get("title") or "Wikipedia").strip()
@@ -1155,23 +1162,29 @@ def _build_context_block(
         raise ValueError("Each context item needs one source id")
 
     content_key = "content" if any("content" in c for c in context_items) else "text"
-    allocations = _chunk_allocations(context_items, budget, chunk_cap, source_ids=source_ids)
+    ids = source_ids if source_ids is not None else list(range(1, len(context_items) + 1))
+    # Warehouse rows and documents draw on separate budgets, so a large result
+    # cannot crowd the studies out of the prompt, nor studies truncate the rows.
+    allocations = [0] * len(context_items)
+    warehouse = [i for i, item in enumerate(context_items) if is_warehouse_item(item)]
+    documents = [i for i, item in enumerate(context_items) if not is_warehouse_item(item)]
+    for pool in (warehouse, documents):
+        pool_alloc = _chunk_allocations(
+            [context_items[i] for i in pool], budget, chunk_cap, source_ids=[ids[i] for i in pool],
+        )
+        for i, limit in zip(pool, pool_alloc, strict=True):
+            allocations[i] = limit
 
     parts: list[str] = []
     registry: list[SourceRef] = []
-    used = 0
 
-    for idx, (item, limit) in enumerate(zip(context_items, allocations, strict=False)):
-        source_id = source_ids[idx] if source_ids is not None else idx + 1
+    for idx, (item, limit) in enumerate(zip(context_items, allocations, strict=True)):
+        source_id = ids[idx]
         cite_line = _format_source_citation(item)
-        if used >= budget:
-            continue
-
         raw = str(item.get(content_key) or item.get("text") or "")
         body = raw.strip()
 
-        remaining = budget - used
-        take = min(limit, chunk_cap, remaining)
+        take = min(limit, chunk_cap)
         if take <= 0:
             continue
 
@@ -1184,7 +1197,6 @@ def _build_context_block(
         parts.append(block)
         if cite_line:
             registry.append(SourceRef(source_id=source_id, item={**item, "content": body_trunc.strip()}, citation_line=cite_line))
-        used += len(block) + 2
 
     return "\n\n".join(parts), registry
 
@@ -1676,6 +1688,120 @@ def _geo_conflicts(item: dict[str, Any], allowed_lower: set[str]) -> bool:
     return not (mentioned & allowed_lower)
 
 
+_FIGURE = re.compile(r"\d[\d,]*(?:\.\d+)?")
+_YEAR = re.compile(r"(?:19|20)\d{2}")
+_CITATION_MARKER = re.compile(r"\[(?:Source\s*)?\d+(?:\s*,\s*(?:Source\s*)?\d+)*\]", re.IGNORECASE)
+_SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+(?=[A-Z*])")
+_ABBREVIATION = re.compile(
+    r"(?:\b(?:vs|etc|e\.g|i\.e|approx|est|incl|no|nos|dr|mr|mrs|ms|st|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)"
+    r"|\b[A-Z])\.$",
+    re.IGNORECASE,
+)
+
+
+_BACK_REFERENCE = re.compile(r"(?:This|These|That|Those|Such|It|They)\b")
+
+
+def _sentences(line: str) -> tuple[str, list[str]]:
+    """A leading bold label ("**Ghana:**") and the sentences after it.
+
+    Splits at sentence ends, never after an abbreviation ("vs.", "e.g.") or inside **bold** text.
+    """
+    label = re.match(r"\s*(?:[-*]\s+)?\*\*[^*]+\*\*:?\s*", line)
+    start = label.end() if label and label.end() < len(line) else 0
+    head_label = line[:start].rstrip()
+    parts: list[str] = []
+    for match in _SENTENCE_BREAK.finditer(line, start):
+        head = line[start:match.start()]
+        if _ABBREVIATION.search(head) or line[:match.start()].count("**") % 2:
+            continue
+        parts.append(head)
+        start = match.end()
+    parts.append(line[start:])
+    return head_label, parts
+
+
+def _figures(text: str) -> set[str]:
+    """Non-year numbers, without thousands separators, ignoring citation markers."""
+    found = (match.replace(",", "") for match in _FIGURE.findall(_CITATION_MARKER.sub(" ", text)))
+    return {figure for figure in found if not _YEAR.fullmatch(figure)}
+
+
+def drop_restated_figures(prose: str, verified: str, document_ids: set[int]) -> str:
+    """Drop sentences that only repeat figures from verified tables, then headings left empty.
+
+    A sentence that cites a document, or brings a figure the tables do not hold, is analysis and stays.
+    Table rows and headings are kept whole, so a table the model wrote is never broken apart.
+    """
+    shown = _figures(verified)
+    lines: list[str] = []
+    # A sentence opening with "This …" refers to the one before it; once that one is dropped it has no referent.
+    previous_dropped = False
+    for line in prose.splitlines():
+        if line.lstrip().startswith(("|", "#")):
+            lines.append(line)
+            previous_dropped = False
+            continue
+        if not line.strip():
+            lines.append(line)
+            continue
+        label, sentences = _sentences(line)
+        kept: list[str] = []
+        for sentence in sentences:
+            cites_document = bool(extract_referenced_source_ids(sentence) & document_ids)
+            restates = bool(figures := _figures(sentence)) and figures <= shown
+            dangling = previous_dropped and bool(_BACK_REFERENCE.match(sentence.lstrip("-* ")))
+            previous_dropped = not cites_document and (restates or dangling)
+            if not previous_dropped:
+                kept.append(sentence)
+        if kept == sentences:
+            lines.append(line)
+        elif any(re.search(r"\w", sentence.lstrip("-*# ")) for sentence in kept):
+            lines.append(" ".join(filter(None, (label, *kept))))
+    out: list[str] = []
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith("#"):
+            following = next((rest for rest in lines[index + 1:] if rest.strip()), "")
+            if not following or following.lstrip().startswith("#"):
+                continue
+        out.append(line)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
+
+
+_GROWTH_CLAIMS = (
+    r"(?:higher|faster|stronger|greater|more)\s+(?:\w+\s+){{0,2}}?(?:production|output)\s+growth\s+(?:in|for)\s+{country}",
+    r"{country}(?:'s|’s)?\s+(?:\w+\s+){{0,2}}?(?:production|output)\s+(?:grew|rose|increased|expanded)\s+(?:faster|more)",
+    r"{country}\s+(?:saw|had|recorded|achieved|posted)\s+(?:higher|faster|stronger|greater)\s+"
+    r"(?:\w+\s+){{0,2}}?(?:production|output)\s+growth",
+)
+
+
+def drop_contradicted_growth(prose: str, leader: str, countries: set[str]) -> str:
+    """Drop sentences that credit faster production growth to a country the verified tables say did not lead."""
+    if not leader or len(countries) < 2:
+        return prose
+    country = "(?P<country>" + "|".join(map(re.escape, sorted(countries, key=len, reverse=True))) + r")\b"
+    claims = [re.compile(pattern.format(country=country), re.IGNORECASE) for pattern in _GROWTH_CLAIMS]
+    lines: list[str] = []
+    for line in prose.splitlines():
+        if line.lstrip().startswith(("|", "#")) or not line.strip():
+            lines.append(line)
+            continue
+        label, sentences = _sentences(line)
+        kept = [
+            sentence for sentence in sentences
+            if not any(
+                match["country"].casefold() != leader.casefold()
+                for claim in claims for match in claim.finditer(sentence)
+            )
+        ]
+        if kept == sentences:
+            lines.append(line)
+        elif any(re.search(r"\w", sentence.lstrip("-*# ")) for sentence in kept):
+            lines.append(" ".join(filter(None, (label, *kept))))
+    return "\n".join(lines)
+
+
 def drop_price_off_topic(
     items: list[dict[str, Any]],
     query: str,
@@ -1779,6 +1905,10 @@ def _finalize_generation_result(
             output_type=output_type,
             allowed_subtopics=allowed_subtopics,
         )
+        if verified_prefix:
+            prose = drop_restated_figures(
+                prose, verified_prefix, {ref.source_id for ref in source_registry if is_document_item(ref.item)},
+            )
         cited_prose = "\n\n".join(filter(None, (verified_prefix, prose)))
         if require_document_citations:
             referenced_ids = extract_referenced_source_ids(cited_prose)
@@ -1902,6 +2032,7 @@ def _finalize_generation_result(
             acf=acf,
             generate_input_chars=generate_input_chars,
             cited_document_requirements=document_questions,
+            verified_tables=bool(verified_prefix),
         )
 
 
@@ -2085,6 +2216,8 @@ def generate(
     export_intent = kwargs.get("export_intent")
     export_intent_s = str(export_intent).strip() if export_intent else None
     composer_addendum = str(kwargs.get("composer_addendum") or "").strip()
+    if (decomposition or {}).get("topic_scope") == "economy":
+        composer_addendum += ECONOMY_ADDENDUM
     generation_plan = kwargs.get("generation_plan")
     if generation_plan is not None and not isinstance(generation_plan, dict):
         generation_plan = None
@@ -2205,21 +2338,31 @@ def generate(
     if language == "en" and not export_intent_s:
         from ml.rag.chatbot.price_list_answer import render_verified_price_report
 
+        # Verified tables read every warehouse row, not only rows that fit the prompt budget.
+        all_refs = _registry_from_context_items(usable_context)
+        warehouse_refs = [ref for ref in all_refs if is_warehouse_item(ref.item)]
         verified_report = render_verified_price_report(
-            [(ref.source_id, ref.item) for ref in source_registry],
+            [(ref.source_id, ref.item) for ref in warehouse_refs],
             start=str((decomposition or {}).get("time_start") or ""),
             end=str((decomposition or {}).get("time_end") or ""),
         )
         if verified_report:
-            inline_citations = True
-            context_block = verified_report + "\n\n" + "\n\n".join(
-                _source_header_label(ref.item, ref.source_id, cite_line=ref.citation_line)
-                + "\n" + str(ref.item.get("content") or "")
-                for ref in source_registry if is_document_item(ref.item)
+            # The report is rendered outside the model, so the prompt budget goes to the documents
+            # that can explain it instead of to warehouse rows the model will not restate.
+            doc_refs = [ref for ref in all_refs if is_document_item(ref.item)]
+            doc_block, doc_registry = _build_context_block(
+                [ref.item for ref in doc_refs], ctx_budget, chunk_cap,
+                source_ids=[ref.source_id for ref in doc_refs],
             )
+            source_registry = sorted([*warehouse_refs, *doc_registry], key=lambda ref: ref.source_id)
+            inline_citations = True
+            context_block = verified_report + "\n\n" + doc_block
             composer_addendum += (
                 "\n\nVerified tables will precede your text. Do not repeat them. Provide the requested analysis "
-                "of the trends, separating price indices from market prices and missing years. "
+                "of the trends, separating price indices from market prices and missing years, and relating "
+                "price movements to the production table when one is shown. "
+                "When the tables include a 'Production grew faster in' line, any comparison of production growth "
+                "between countries must agree with it. "
                 "Cite documentary explanations inline. Omit unsupported causes or recommendations."
             )
     comparison_plan = kwargs.get("comparison_plan")
@@ -2294,7 +2437,8 @@ def generate(
         composer_addendum=composer_addendum,
         reference_date=parse_iso_date(str((decomposition or {}).get("reference_date") or "")) or utc_today(),
     )
-    gen_max = _generate_max_tokens(task_mode)
+    # Under a verified report the model writes the analysis, not a fact line.
+    gen_max = _generate_max_tokens("analytical" if verified_report else task_mode)
     input_chars = sum(len(str(m.get("content") or "")) for m in messages)
     update_current_span_metadata(
         {
@@ -2335,13 +2479,22 @@ def generate(
         )
     report_narrative_unavailable = False
     if verified_report:
+        from ml.rag.chatbot.price_list_answer import production_growth, production_growth_leader
+
+        warehouse_sources = [(ref.source_id, ref.item) for ref in source_registry if is_warehouse_item(ref.item)]
+        countries = {country for by_country in production_growth(warehouse_sources).values() for country in by_country}
+        cleaned = drop_contradicted_growth(cleaned, production_growth_leader(warehouse_sources), countries)
         document_ids = {ref.source_id for ref in source_registry if is_document_item(ref.item)}
         report_narrative_unavailable = bool(
             not cleaned or answer_was_length_capped()
             or not (document_ids & extract_referenced_source_ids(cleaned))
         )
         if report_narrative_unavailable:
-            cleaned = "The numerical report above is complete. I could not complete a verified explanation of the drivers in this run."
+            cleaned = (
+                "No documents explaining these changes were found, so their causes are not discussed here."
+                if not document_ids else
+                "The numerical report above is complete. I could not complete a verified explanation of the drivers in this run."
+            )
     if (cleaned or verified_comparison) and cleaned.rstrip("?!. ").casefold() != query.strip().rstrip("?!. ").casefold():
         if (
             task_mode == "fact_lookup" and contract.facts and not require_document_citations

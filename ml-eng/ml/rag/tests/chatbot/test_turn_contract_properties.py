@@ -340,3 +340,25 @@ def test_gold_traces_smoke() -> None:
             from ml.rag.chatbot.output_format import output_type_from_contract
 
             assert output_type_from_contract(contract) == trace["expect_output_type"]
+
+
+def _contract_for(query: str) -> TurnContract:
+    dec = decompose_query(query)
+    dec["geo_scope"] = "country"  # the live decomposer scopes "districts in Malawi" to one country
+    return resolve_capability(compile_turn_contract(query, dec, measure_hit=resolve_measure(query, dec)))
+
+
+def test_subnational_question_without_subnational_data_is_served_nationally() -> None:
+    from ml.rag.chatbot.output_format import grain_window_line
+
+    contract = _contract_for("Which counties in Kenya produce the most maize?")
+    assert (contract.geo_grain, contract.serve_status, contract.requested_geo_grain) == (
+        "country", "served", "admin2"
+    )
+    assert "district breakdown is not available" in grain_window_line(contract)
+    assert TurnContract.from_dict(contract.to_dict()).requested_geo_grain == "admin2"
+
+
+def test_subnational_rainfall_says_grain_is_unsupported() -> None:
+    contract = _contract_for("Which districts in Malawi had the highest rainfall in 2023?")
+    assert (contract.geo_grain, contract.serve_status) == ("admin2", "unsupported_grain")

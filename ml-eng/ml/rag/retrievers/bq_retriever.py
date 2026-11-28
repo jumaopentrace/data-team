@@ -2079,7 +2079,8 @@ class BQRetriever(BaseRetriever):
             if source == "template" and ((template_meta or {}).get("price_list_products") or (template_meta or {}).get("price_report")):
                 budget = max(budget, PRICE_LIST_ROW_LIMIT)
                 batch_row_limit = PRICE_LIST_ROW_LIMIT
-            elif source == "bind_compiler":
+            elif source in ("bind_compiler", "engine"):
+                # Planner-built SQL bounds its own result; the row split is for NL2SQL guesses.
                 budget = max(budget, RESULT_ROW_BUDGET)
                 batch_row_limit = RESULT_ROW_BUDGET + 1
             else:

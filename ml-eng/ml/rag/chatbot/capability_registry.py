@@ -303,6 +303,12 @@ def resolve_capability(contract: TurnContract) -> TurnContract:
             contract.serve_reason = "sex_breakdown_unavailable_total_only"
             break
 
+    if matched is None and contract.geo_grain in ("admin1", "admin2"):
+        # No sub-national row for this measure: answer at country grain and say so.
+        contract.requested_geo_grain = contract.geo_grain
+        contract.geo_grain = "country"
+        return resolve_capability(contract)
+
     if matched is None:
         contract.serve_status = "unsupported_measure"
         contract.serve_reason = f"no_registry_row:{measure_id}:{contract.geo_grain}:{time_grain}"

@@ -543,6 +543,9 @@ def detect_language_with_confidence(query: str) -> tuple[str, float]:
     model_hit = _commonlingua_detect_with_confidence(text)
     if model_hit is not None:
         mlang, mconf = model_hit
+        # Pidgin shares English vocabulary; without a Pidgin word the text reads as English.
+        if mlang == "pcm" and _phrase_lang(text) != "pcm" and not _marker_lang_votes(_tokenize(text)).get("pcm"):
+            return ("en", mconf)
         if mlang == "en":
             votes = _marker_lang_votes(_tokenize(text))
             if _phrase_lang(text) or max(votes.values(), default=0) >= 2:

@@ -112,8 +112,8 @@ _ENTITY_EXPAND: tuple[tuple[str, str, str | None], ...] = (
     ("acreage", "production", _D_PROD),
     ("cultivated area", "cropland", _D_SOIL),
     ("planted area", "cropland", _D_SOIL),
-    ("harvested area", "cropland", _D_SOIL),
-    ("area harvested", "cropland", _D_SOIL),
+    ("harvested area", "harvested area", _D_PROD),
+    ("area harvested", "harvested area", _D_PROD),
     # --- Yield / productivity ---
     ("tonnes per hectare", "yield", _D_PROD),
     ("tons per hectare", "yield", _D_PROD),

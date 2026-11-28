@@ -315,7 +315,7 @@ def test_try_sql_patterns_kenya_nigeria_maize_series() -> None:
     assert "Kenya" in sqls or "KEN" in sqls
     assert "Nigeria" in sqls or "NGA" in sqls
     assert "country_iso3 IN (" in sqls
-    assert hits[0].get("product_name") == "Maize"
+    assert hits[0].get("product_name") == "Maize (corn)"
     assert "dim_product" in sqls
     assert "product_name = 'Maize (corn)'" in sqls
 

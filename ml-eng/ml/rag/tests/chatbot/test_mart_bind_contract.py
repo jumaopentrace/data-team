@@ -203,7 +203,8 @@ def test_subnational_geo_bind_admin1_in_dim_subquery() -> None:
     assert "geo_key = '" not in sql
 
 
-def test_subnational_geo_bind_city_on_production_panel() -> None:
+def test_a_city_on_a_country_grain_table_is_answered_nationally() -> None:
+    # agg_production_country_year stores only national rows; a city filter can never match.
     contract = compile_table_bind_contract(
         "agg_production_country_year",
         facets={"geography": ["Kenya"], "entities": ["Alexandria"], "primary_measures": ["production"]},
@@ -212,8 +213,7 @@ def test_subnational_geo_bind_city_on_production_panel() -> None:
     )
     sql = contract.required_filters_sql
     assert "country_iso3 = 'KEN'" in sql
-    assert "city_name = 'Alexandria'" in sql
-    assert "geography_key IN (SELECT geography_key FROM" in sql
+    assert "city_name" not in sql and "geo_level" not in sql
 
 
 def test_pack_mart_hints_includes_spine_dims() -> None:

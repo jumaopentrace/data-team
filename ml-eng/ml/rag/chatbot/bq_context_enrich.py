@@ -6,7 +6,9 @@ import re
 from typing import Any
 
 from ml.rag.chatbot.acf_metadata import project_bq_row_acf, stamp_temporal_direction
+from ml.rag.chatbot.bind_planning import effective_time_bounds
 from ml.rag.chatbot.bq_table_schema_yaml import (
+    TableBindContract,
     column_description,
     discriminator_columns,
     load_mart_table_schema,
@@ -1066,7 +1068,13 @@ def _consolidate_ranking_batch(
         ml = _s(entry.get("measure_label"))
         time_s = _s(entry.get("time"))
         detail = f" ({ml}, {time_s})" if ml and time_s else (f" ({ml})" if ml else "")
-        rank_lines.append(f"{idx}. {entry['label']} — {val_s}{suffix}{detail}")
+        raw = entry["raw_row"] if isinstance(entry["raw_row"], dict) else {}
+        # Rows of different crops or indicators are distinguishable only by their item.
+        item = _s(raw.get("product_name")) or _s(raw.get("indicator"))
+        label = f"{item} — {entry['label']}" if item else entry["label"]
+        share = raw.get("africa_share_pct")
+        share_s = f", {share}% of Africa's output" if share is not None else ""
+        rank_lines.append(f"{idx}. {label} — {val_s}{suffix}{detail}{share_s}")
         ranked_rows.append(
             {
                 "rank": idx,
@@ -1079,8 +1087,19 @@ def _consolidate_ranking_batch(
             }
         )
 
+    # The header describes the whole ranking: only what every row shares, and no single
+    # row's value, so the leader's country does not read as a filter on the query.
+    sems = [entry["semantics"] for entry in ranked]
+    shared = {
+        col: val for col, val in (head_sem.get("discriminators") or {}).items()
+        if all((s.get("discriminators") or {}).get(col) == val for s in sems)
+    }
+    header_sem = {**head_sem, "discriminators": shared, "measure_value": None}
+    for key in ("geo", "time", "period", "as_of_date"):
+        if any(s.get(key) != head_sem.get(key) for s in sems):
+            header_sem[key] = ""
     header = format_row_prose(
-        head_sem,
+        header_sem,
         sql_source=sql_source,
         template=template,
         coverage_note=_s(meta0.get("coverage_note")),
@@ -1227,9 +1246,17 @@ def enrich_bq_results(
     selected = [str(t).strip().split(".")[-1].lower() for t in (plan.get("selected_tables") or []) if str(t).strip()]
 
     def item_scope(item: dict[str, Any]) -> dict[str, Any] | None:
-        requirement = (item.get("metadata") or {}).get("requirement_id")
-        binding = (plan.get("bind_contracts") or {}).get(requirement) or {}
-        return binding.get("request_scope") or dec
+        """The scope the row's query bound: a relative "latest" may resolve to an earlier year."""
+        meta = item.get("metadata") or {}
+        binds = plan.get("bind_contracts") or {}
+        binding = binds.get(meta.get("requirement_id")) or binds.get(table_from_sql(_s(meta.get("sql")))) or {}
+        if binding.get("request_scope"):
+            return binding["request_scope"]
+        contract = TableBindContract.from_dict(binding) if binding.get("time_policy") else None
+        if dec is None or contract is None:
+            return dec
+        start, end = effective_time_bounds(contract, dec)
+        return {**dec, "time_start": start, "time_end": end}
 
     usable: list[dict[str, Any]] = []
     diagnostics: list[dict[str, Any]] = []

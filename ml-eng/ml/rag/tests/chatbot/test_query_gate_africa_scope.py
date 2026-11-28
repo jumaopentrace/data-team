@@ -1,14 +1,11 @@
-"""Scope gates: non-African places and crop-husbandry how-to route away from full RAG."""
+"""Scope gates: non-African places route away from full RAG; farming how-to does not."""
 from __future__ import annotations
 
 import pytest
 
 from ml.rag.chatbot.query_decomposer import _extract_countries
 from ml.rag.chatbot.query_gate import (
-    agronomy_redirect_answer,
     early_non_rag_route,
-    generate_social_answer,
-    is_agronomy_howto_query,
     is_non_african_scope_query,
 )
 
@@ -47,33 +44,14 @@ def test_african_or_unscoped_query_stays_in_scope(query: str) -> None:
     "query",
     [
         "How do I grow tomatoes in Kano?",
+        "How do I grow mushrooms?",
         "What is the right planting spacing for maize?",
         "How much fertilizer should I apply per hectare of rice?",
         "How to control fall armyworm on maize in Kenya",
-        "What fertilizer schedule should I use for cassava?",
     ],
 )
-def test_agronomy_howto_redirects_to_market_mandate(query: str) -> None:
-    assert is_agronomy_howto_query(query)
-    assert early_non_rag_route(query) == "out_of_scope"
-    answer = generate_social_answer("out_of_scope", query, answer_lang="en")
-    assert "market conditions" in answer
-
-
-@pytest.mark.parametrize(
-    "query",
-    [
-        "Is it profitable to grow tomatoes in Kano given current prices?",
-        "How do fertilizer policy notes for Nigeria interact with maize prices?",
-        "When does the main rainy season start in western Kenya for planting maize?",
-    ],
-)
-def test_market_angle_questions_are_not_redirected(query: str) -> None:
-    assert not is_agronomy_howto_query(query)
-
-
-def test_redirect_names_the_crop() -> None:
-    assert "maize price" in agronomy_redirect_answer("What is the right planting spacing for maize?")
+def test_farming_how_to_questions_are_answered(query: str) -> None:
+    assert early_non_rag_route(query) is None
 
 
 def test_demonyms_resolve_to_countries() -> None:

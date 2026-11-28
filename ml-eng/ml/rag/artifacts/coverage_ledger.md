@@ -1,6 +1,6 @@
 # Coverage ledger summary
 
-Snapshot `6e7400f91d90355f`, coverage built 2026-11-12T23:28:45.519083+00:00.
+Snapshot `75d8a923ad88facb`, coverage built 2026-11-12T23:28:45.519083+00:00.
 
 | Class | Readiness | Default table | Default readiness | Serving tables |
 |---|---|---|---|---|

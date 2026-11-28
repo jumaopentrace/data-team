@@ -1,0 +1,201 @@
+@prefix ot: <urn:opentrace:reasoning:> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix qb: <http://purl.org/linked-data/cube#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+
+ot:Ontology a owl:Ontology ;
+    owl:versionInfo "1.0.0" ;
+    dct:title "OpenTrace food systems reasoning ontology"@en ;
+    dct:created "2026-11-28"^^xsd:date ;
+    dct:description "Reference model; URNs are local identifiers, not a published vocabulary endpoint. Validation and arithmetic are separate from OWL entailment."@en ;
+    dct:source <https://www.w3.org/TR/vocab-data-cube/>,
+        <https://www.w3.org/TR/skos-reference/>,
+        <https://www.w3.org/TR/prov-o/>, <https://www.w3.org/TR/shacl/> .
+
+# Concepts are not measurements. A theme, routing class, quantity definition,
+# biological taxon, saleable product, and value chain have different identities.
+ot:Domain a owl:Class ; rdfs:subClassOf skos:Concept .
+ot:IndicatorClass a owl:Class ; rdfs:subClassOf skos:Concept .
+ot:Indicator a owl:Class ; rdfs:subClassOf skos:Concept .
+ot:CatalogueConcept a owl:Class ; rdfs:subClassOf skos:Concept .
+ot:CatalogueRelation a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:Commodity a owl:Class ; rdfs:subClassOf ot:CatalogueConcept .
+ot:Taxon a owl:Class ; rdfs:subClassOf ot:CatalogueConcept .
+ot:ProductForm a owl:Class ; rdfs:subClassOf skos:Concept .
+ot:ValueChain a owl:Class ; rdfs:subClassOf skos:Concept .
+ot:ValueChainStage a owl:Class ; rdfs:subClassOf skos:Concept .
+ot:Place a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:PlaceMembership a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:Period a owl:Class .
+ot:Unit a owl:Class .
+ot:QuantityKind a owl:Class ; rdfs:subClassOf skos:Concept .
+ot:Source a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:DatasetRelease a owl:Class ; rdfs:subClassOf qb:DataSet, prov:Entity .
+ot:ObservationProfile a owl:Class ; rdfs:subClassOf qb:DataStructureDefinition .
+ot:Series a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:SourceRecord a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:Observation a owl:Class ; rdfs:subClassOf qb:Observation, prov:Entity .
+ot:NumericObservation a owl:Class ; rdfs:subClassOf ot:Observation ;
+    owl:disjointWith ot:CategoricalObservation .
+ot:CategoricalObservation a owl:Class ; rdfs:subClassOf ot:Observation .
+ot:MappingAssertion a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:Computation a owl:Class ; rdfs:subClassOf prov:Activity .
+ot:ModelRun a owl:Class ; rdfs:subClassOf prov:Activity .
+ot:Rule a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:Claim a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:Hypothesis a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:Evidence a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:Event a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:PolicyEvent a owl:Class ; rdfs:subClassOf ot:Event .
+ot:HazardEvent a owl:Class ; rdfs:subClassOf ot:Event .
+ot:Organisation a owl:Class ; rdfs:subClassOf prov:Agent .
+ot:DimensionProperty a owl:Class ; rdfs:subClassOf qb:DimensionProperty .
+
+# Finite operational lists are SHACL constraints, not closed-world claims
+# about every concept that can exist. New vocabulary uses the same identifiers
+# after review; review does not rename concepts or rewrite historical releases.
+ot:Draft a skos:Concept .
+ot:Reviewed a skos:Concept .
+ot:Deprecated a skos:Concept .
+ot:Observed a skos:Concept .
+ot:Estimated a skos:Concept .
+ot:Modelled a skos:Concept .
+ot:Derived a skos:Concept .
+ot:Reported a skos:Concept .
+ot:Calculated a skos:Concept .
+ot:Associated a skos:Concept .
+ot:Causal a skos:Concept .
+ot:Proposed a skos:Concept .
+ot:Extensive a skos:Concept .
+ot:Intensive a skos:Concept .
+ot:Stock a skos:Concept .
+ot:Ordinal a skos:Concept .
+ot:Index a skos:Concept .
+ot:Nominal a skos:Concept .
+ot:SumDisjoint a skos:Concept .
+ot:RatioOfSums a skos:Concept .
+ot:WeightedMean a skos:Concept .
+ot:NoAggregation a skos:Concept .
+ot:Absolute a skos:Concept .
+ot:Relative a skos:Concept .
+ot:Exact a skos:Concept .
+ot:Close a skos:Concept .
+ot:Broader a skos:Concept .
+ot:Narrower a skos:Concept .
+ot:Related a skos:Concept .
+ot:Unresolved a skos:Concept .
+ot:CountryOrTerritory a skos:Concept .
+ot:AdministrativeArea a skos:Concept .
+ot:Market a skos:Concept .
+ot:Region a skos:Concept .
+
+# Dimension definitions. Presence, absence, and Unknown are distinct; absence
+# does not mean Total. A profile declares exactly which dimensions identify a cell.
+ot:indicator a owl:ObjectProperty, ot:DimensionProperty ; rdfs:range ot:Indicator .
+ot:place a owl:ObjectProperty, ot:DimensionProperty ; rdfs:range ot:Place .
+ot:period a owl:ObjectProperty, ot:DimensionProperty ; rdfs:range ot:Period .
+ot:commodity a owl:ObjectProperty, ot:DimensionProperty ; rdfs:range ot:Commodity .
+ot:productForm a owl:ObjectProperty, ot:DimensionProperty ; rdfs:range ot:ProductForm .
+ot:scenario a owl:ObjectProperty, ot:DimensionProperty .
+ot:classification a owl:ObjectProperty, ot:DimensionProperty .
+ot:sex a owl:ObjectProperty, ot:DimensionProperty .
+ot:ageGroup a owl:ObjectProperty, ot:DimensionProperty .
+ot:populationBasis a owl:ObjectProperty, ot:DimensionProperty .
+ot:productionSystem a owl:ObjectProperty, ot:DimensionProperty .
+ot:tradePartner a owl:ObjectProperty, ot:DimensionProperty ; rdfs:range ot:Place .
+ot:tradeDirection a owl:ObjectProperty, ot:DimensionProperty .
+ot:priceType a owl:ObjectProperty, ot:DimensionProperty .
+ot:season a owl:ObjectProperty, ot:DimensionProperty .
+ot:stage a owl:ObjectProperty, ot:DimensionProperty ; rdfs:range ot:ValueChainStage .
+ot:method a owl:ObjectProperty, ot:DimensionProperty .
+ot:currencyBasis a owl:ObjectProperty, ot:DimensionProperty .
+ot:priceBasis a owl:ObjectProperty, ot:DimensionProperty .
+ot:grade a owl:ObjectProperty, ot:DimensionProperty .
+ot:moistureBasis a owl:ObjectProperty, ot:DimensionProperty .
+ot:emissionCategory a owl:ObjectProperty, ot:DimensionProperty .
+ot:gas a owl:ObjectProperty, ot:DimensionProperty .
+ot:gwpBasis a owl:ObjectProperty, ot:DimensionProperty .
+
+ot:numericValue a owl:DatatypeProperty, qb:MeasureProperty ; rdfs:range xsd:decimal .
+ot:categoryValue a owl:ObjectProperty, qb:MeasureProperty .
+ot:unit a owl:ObjectProperty, qb:AttributeProperty ; rdfs:range ot:Unit .
+ot:series a owl:ObjectProperty ; rdfs:range ot:Series .
+ot:profile a owl:ObjectProperty ; rdfs:range ot:ObservationProfile .
+ot:sourceRecord a owl:ObjectProperty ; rdfs:range ot:SourceRecord .
+ot:source a owl:ObjectProperty ; rdfs:range ot:Source .
+ot:release a owl:ObjectProperty ; rdfs:range ot:DatasetRelease .
+ot:categoryScheme a owl:ObjectProperty ; rdfs:range skos:ConceptScheme .
+ot:catalogueType a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:catalogueSource a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:cataloguePredicate a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:scientificName a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:recordKind a owl:ObjectProperty .
+ot:reviewStatus a owl:ObjectProperty .
+ot:requiredDimension a owl:ObjectProperty ; rdfs:range ot:DimensionProperty .
+ot:optionalDimension a owl:ObjectProperty ; rdfs:range ot:DimensionProperty .
+ot:domain a owl:ObjectProperty ; rdfs:range ot:Domain .
+ot:indicatorClass a owl:ObjectProperty ; rdfs:range ot:IndicatorClass .
+ot:quantityKind a owl:ObjectProperty ; rdfs:range ot:QuantityKind .
+ot:permittedUnit a owl:ObjectProperty ; rdfs:range ot:Unit .
+ot:statisticType a owl:ObjectProperty .
+ot:aggregationPolicy a owl:ObjectProperty .
+ot:requiresCommodity a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+ot:minimum a owl:DatatypeProperty ; rdfs:range xsd:decimal .
+ot:maximum a owl:DatatypeProperty ; rdfs:range xsd:decimal .
+ot:conversionMultiplier a owl:DatatypeProperty ; rdfs:range xsd:decimal .
+ot:conversionOffset a owl:DatatypeProperty ; rdfs:range xsd:decimal .
+ot:contextDependent a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+ot:referenceUnit a owl:ObjectProperty ; rdfs:range ot:Unit .
+
+# Transformation, not taxonomic subsumption: cottonseed is a product of cotton.
+# SKOS broader/exactMatch/related remain distinct. No owl:sameAs is generated.
+ot:productOf a owl:ObjectProperty .
+ot:taxon a owl:ObjectProperty ; rdfs:range ot:Taxon .
+ot:chainCommodity a owl:ObjectProperty ; rdfs:range ot:Commodity .
+ot:hasStage a owl:ObjectProperty ; rdfs:range ot:ValueChainStage .
+ot:nextStage a owl:ObjectProperty ; rdfs:domain ot:ValueChainStage ; rdfs:range ot:ValueChainStage .
+
+# Membership has an explicit scheme and validity interval. AU regions, M49,
+# administrative boundaries and agroecological zones cannot be interchanged.
+ot:member a owl:ObjectProperty ; rdfs:range ot:Place .
+ot:container a owl:ObjectProperty ; rdfs:range ot:Place .
+ot:membershipScheme a owl:ObjectProperty .
+ot:validDuring a owl:ObjectProperty ; rdfs:range ot:Period .
+ot:placeKind a owl:ObjectProperty .
+ot:iso2 a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:iso3 a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:boundaryVersion a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:start a owl:DatatypeProperty ; rdfs:range xsd:date .
+ot:endExclusive a owl:DatatypeProperty ; rdfs:range xsd:date .
+ot:calendar a owl:ObjectProperty .
+ot:referenceInstant a owl:DatatypeProperty ; rdfs:range xsd:dateTime .
+
+ot:releaseVersion a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:recordKey a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:relation a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:measureColumn a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:rule a owl:ObjectProperty ; rdfs:range ot:Rule .
+ot:ruleVersion a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:expression a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:reviewedBy a owl:ObjectProperty ; rdfs:range prov:Agent .
+ot:inputBinding a owl:ObjectProperty .
+ot:output a owl:ObjectProperty ; rdfs:range ot:Observation .
+ot:mappingSource a owl:ObjectProperty .
+ot:mappingTarget a owl:ObjectProperty .
+ot:mappingRelation a owl:ObjectProperty .
+ot:mappingScope a owl:ObjectProperty ; rdfs:range ot:DatasetRelease .
+ot:rationale a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:evidence a owl:ObjectProperty ; rdfs:range ot:Evidence .
+ot:claimType a owl:ObjectProperty .
+ot:supportedBy a owl:ObjectProperty ; rdfs:range prov:Entity .
+ot:aboutObservation a owl:ObjectProperty ; rdfs:range ot:Observation .
+ot:causalMethod a owl:ObjectProperty .
+ot:applicability a owl:DatatypeProperty ; rdfs:range xsd:string .
+
+# OWL identifies relationships; SHACL checks submitted graphs. No causal
+# consequence follows merely from a skos:related edge or a hypothesis.

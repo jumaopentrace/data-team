@@ -129,6 +129,17 @@ def test_build_context_block_rank_weighting() -> None:
     assert len(block.split("first")[1].split("[Source 2]")[0]) >= len(block.split("second")[1])
 
 
+def test_warehouse_rows_and_documents_do_not_share_one_budget() -> None:
+    ranking = {**_bq_item(), "content": "Ranked results (highest first):\n" + "\n".join(
+        f"{rank}. country {rank} — {1000 - rank} t" for rank in range(1, 61))}
+    insight = {"content": "insight " + "o" * 4000, "_context_kind": "ota_insight", "metadata": {"title": "Insight"}}
+    block, registry = _build_context_block([ranking, insight], budget=1500, chunk_cap=3000)
+    # Both receive the full budget of their own kind, not a share of one.
+    assert "60. country 60" in block
+    assert len(block.split("insight ")[1]) >= 1300
+    assert len(registry) == 2
+
+
 def test_bq_citation_format() -> None:
     line = _format_source_citation(_bq_item())
     assert line is not None

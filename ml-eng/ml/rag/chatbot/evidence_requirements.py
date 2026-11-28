@@ -9,7 +9,12 @@ from typing import Any
 from ml.rag.chatbot.agri_measure_ontology import MEASURES
 from ml.rag.chatbot.bq_context_enrich import table_from_sql
 from ml.rag.chatbot.bq_execute_state import EVIDENCE_STATUSES, execution_status
-from ml.rag.chatbot.bq_table_schema_yaml import load_mart_table_schema, match_product_samples, product_group_prefix
+from ml.rag.chatbot.bq_table_schema_yaml import (
+    load_mart_table_schema,
+    match_product_samples,
+    measure_column_for,
+    product_group_prefix,
+)
 from ml.rag.chatbot.class_engine_runner import engine_results_to_bq_plan
 from ml.rag.chatbot.class_engines.shared import build_planned_engine_result
 from ml.rag.chatbot.geo_iso3 import name_to_iso3
@@ -21,6 +26,7 @@ _EMPLOYMENT_SHARE = re.compile(
     r"employment (?:in|from) agriculture)\b",
     re.I,
 )
+_NATIONAL_AGGREGATE = "agg_production_country_year"
 _OPEN_MEMBER_SCOPE = re.compile(
     r"\b(?:crops?|products?|commodities|cultures?|produits?|agricultural (?:imports?|exports?|trade))\b", re.I,
 )
@@ -72,15 +78,22 @@ def plan_fact_requirements(
             continue
         if spec.id == "employment_share" and not _EMPLOYMENT_SHARE.search(query):
             continue
-        # The national aggregate stores yield as t/ha. fct_yield is subnational and seasonal.
-        candidates = (
-            ("agg_production_country_year",) if spec.id in ("yield", "production") else spec.candidate_tables
-        )
+        # The national aggregate stores production (t), area harvested (ha) and yield (t/ha).
+        # fct_yield is subnational and seasonal.
+        aggregate_column = measure_column_for(_NATIONAL_AGGREGATE, [spec.id])
+        candidates = (_NATIONAL_AGGREGATE,) if aggregate_column else spec.candidate_tables
         for table_id in candidates:
             if not load_mart_table_schema(table_id):
                 continue
             member_query = fact.member_query or question
-            resolved_products = match_product_samples(table_id, member_query) if spec.crop_required else []
+            resolved_products = []
+            if spec.crop_required:
+                # The crop is often named once for the whole request, outside this clause,
+                # or in another language; the scope's entities carry it in canonical English.
+                # An inventory's entities are suggested examples, never its member scope.
+                resolved_products = match_product_samples(table_id, member_query)
+                if not resolved_products and not fact.enumerate_members:
+                    resolved_products = match_product_samples(table_id, " ".join(scope.entities))
             if fact.enumerate_members:
                 # "List all crops" requests members, not the dimension's one
                 # aggregate label "Crops" alongside its constituent products.
@@ -93,7 +106,7 @@ def plan_fact_requirements(
             bind_query = f"{spec.id} quantities" if discovery else member_query
             result = build_planned_engine_result(
                 class_code=spec.indicator_classes[0], table_id=table_id,
-                query=(f"{bind_query} yield_recomputed" if spec.id == "yield" else bind_query),
+                query=bind_query,
                 facets={
                     **facets, "primary_measures": [fact.measure_id],
                     "geography": scope.geo, "entities": [] if discovery else scope.entities,
@@ -111,14 +124,13 @@ def plan_fact_requirements(
                 continue
             if spec.crop_required and not bind.get("product_literals") and not discovery:
                 continue
-            if spec.id == "production" and table_id == "agg_production_country_year":
-                bind["measure_columns"] = ["production_qty"]
+            if aggregate_column:
+                # One clause may name several aggregate measures; the requirement fixes the column.
+                bind["measure_columns"] = [aggregate_column]
             metric_columns = {column for column, _ in bind["measure_filters"]}
             if spec.id == "climate" and "metric" not in metric_columns:
                 continue
             if spec.id == "food_security_ipc" and not {"metric", "scenario_name"} <= metric_columns:
-                continue
-            if spec.id == "yield" and bind.get("measure_columns") != ["yield_recomputed"]:
                 continue
             if spec.id in ("employment_share", "labour_productivity") and not {"indicator", "sex", "unit"} <= metric_columns:
                 continue

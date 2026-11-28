@@ -333,7 +333,7 @@ def _compile_fk_spine_filter_sql(
         if len(literals) == 1:
             where_parts.append(f"{dcol} = {_sql_literal(literals[0])}")
         else:
-            lits = ", ".join(_sql_literal(v) for v in literals[:32])
+            lits = ", ".join(_sql_literal(v) for v in literals)
             where_parts.append(f"{dcol} IN ({lits})")
     for ecol, eval_ in extra_predicates or []:
         col = str(ecol or "").strip()
@@ -749,6 +749,18 @@ def measure_columns_mart(table_id: str) -> list[str]:
 
 
 _NUMERIC_MATCH_SKIP = frozenset({"value", "total", "count", "data", "measure", "number", "index", "average"})
+
+
+def _country_grain(table_id: str) -> bool:
+    """The table's finest place is the country (``grain: Country × ...``)."""
+    grain = [part.strip().lower() for part in str((load_mart_table_schema(table_id) or {}).get("grain") or "").split("×")]
+    return grain[0] == "country" and not any(w in part for part in grain for w in ("market", "admin", "fnid"))
+
+
+def measure_column_for(table_id: str, measure_ids: list[str] | None) -> str | None:
+    """The column a table declares for the first requested measure it stores."""
+    declared = (load_mart_table_schema(table_id) or {}).get("measure_column_ids") or {}
+    return next((str(declared[m]) for m in _primary_measure_ids(measure_ids) if m in declared), None)
 
 
 def matched_numeric_column(table_id: str, blob: str) -> str | None:
@@ -1659,30 +1671,98 @@ def _filter_measure_tokens_from_labels(
 
 
 _FORM_QUALIFIERS = frozenset({"fresh", "dry", "paddy", "green", "raw", "seed", "husked", "milled"})
-_PRODUCT_FAMILY_STAGING = (
-    ("production", "stg_faostat_production"),
-    ("trade", "stg_faostat_trade"),
-    ("price", "stg_faostat_prices"),
-    ("food_balance", "stg_faostat_food_balances"),
-)
-
-
 def _product_labels_on_table(table_id: str) -> list[str]:
-    """Names stored on the table being scanned.
+    """Product names the table being scanned stores, never another table's.
 
-    A denormalized product_name column uses that column. A product_key fact uses
-    the nomenclature stored with that fact (the FAOSTAT item list for physical
-    production), not another aggregate's short names.
+    The value index holds each mart fact's complete list (``product_vocab --build``):
+    its own ``product_name`` column, or the ``dim_product`` names joined on its
+    ``product_key``. These are the spellings its filter matches and the closed-world
+    literal check accepts. A table outside the index uses its own profiled names.
     """
     bare = _strip_fqn(table_id).lower()
+    if _has_complete_product_list(bare):
+        return _stored_name_list(bare, _PRODUCT_LABEL_COL)
     if _fact_has_denormalized_product_name(bare):
         return column_samples_for_table(bare, _PRODUCT_LABEL_COL)
-    for token, staging in _PRODUCT_FAMILY_STAGING:
-        if token in bare:
-            staged = column_samples_for_table(staging, _PRODUCT_LABEL_COL)
-            if staged:
-                return staged
     return column_samples_for_table(_PRODUCT_JOIN_DIM, _PRODUCT_LABEL_COL)
+
+
+def _has_complete_product_list(table_id: str) -> bool:
+    from ml.rag.chatbot.value_index import has_fact_scoped_enum
+
+    return has_fact_scoped_enum(table_id, _PRODUCT_LABEL_COL)
+
+
+_PARENTHETICAL = re.compile(r"\([^)]*\)")
+_GROUP_LABEL_FILLER = frozenset({"primary", "total", "other", "and", "n", "e", "c", "nec"})
+_AGGREGATE_WORDS = frozenset({"food", "foods", "agricultural", "agriculture", "products", "product", "all"})
+
+
+def is_product_group_label(label: str) -> bool:
+    """An aggregate such as ``Cereals, primary``, ``Cereals n.e.c.`` or ``Food``: only group words.
+
+    Groups resolve through their CPC prefix (``product_group_prefix``) or a basket, never by
+    name. ``Cashew nuts`` and ``Kiwi fruit`` name one product and are not groups.
+    """
+    tokens = [t.casefold() for t in _alnum_tokens(label)]
+    words = [t for t in tokens if t not in _GROUP_LABEL_FILLER]
+    return bool(words) and all(t in _AGGREGATE_WORDS or product_group_prefix(t) for t in words)
+
+
+def _joined_canon(tokens: list[str]) -> str:
+    return "".join(_canon_token(t) for t in tokens if t not in _GENERIC_SAMPLE_TOKENS)
+
+
+_DATE_MODIFIERS = frozenset({
+    "issue", "planting", "sowing", "harvest", "harvesting", "release", "publication",
+    "start", "end", "due", "reference", "survey", "onset",
+})
+
+
+def _calendar_date(words: list[str], start: int, end: int) -> bool:
+    """"date" names the fruit only as "dates" or "date palm"; "issue date" is a calendar date."""
+    if [_canon_token(t) for t in words[start:end]] != ["date"]:
+        return False
+    if end < len(words) and words[end] in ("palm", "palms"):
+        return False
+    return words[start] != "dates" or (start > 0 and words[start - 1] in _DATE_MODIFIERS)
+
+
+def match_product_base_names(blob: str, pool: list[str]) -> list[str]:
+    """Labels whose product name, the part before the first comma, was said.
+
+    FAOSTAT names put the product first and its form after the comma:
+    "groundnut" says ``Groundnuts, excluding shelled`` but not ``Groundnut oil``,
+    and "cowpea" says ``Cow peas, dry``. Plural, spacing and parentheticals do not
+    count. The longest said name wins, so "sweet potato" is not also ``Potatoes``.
+    A name stored in more than one form, none of them said, selects none; the
+    same name spelled twice (``Sweet Potatoes`` and ``Sweet potatoes``) is one product.
+    """
+    tokens = _alnum_tokens(expand_speech_text(blob or ""))
+    words = [t for t in tokens if t not in _GENERIC_SAMPLE_TOKENS]
+    by_base: dict[str, list[str]] = {}
+    for label in pool:
+        base = _joined_canon(_alnum_tokens(_PARENTHETICAL.sub(" ", label.split(",")[0])))
+        if len(base) >= 3 and not is_product_group_label(label):
+            by_base.setdefault(base, []).append(label)
+    spans: list[tuple[int, int, str]] = []
+    for start in range(len(words)):
+        for end in range(start + 1, min(start + 5, len(words)) + 1):
+            joined = _joined_canon(words[start:end])
+            if joined in by_base and not _calendar_date(words, start, end):
+                spans.append((start, end, joined))
+    kept = [s for s in spans if not any(o != s and o[0] <= s[0] and s[1] <= o[1] for o in spans)]
+    said = {_canon_token(t) for t in words}
+    out: list[str] = []
+    for _, _, base in sorted(kept):
+        labels = by_base[base]
+        if len({_joined_canon(_alnum_tokens(lab)) for lab in labels}) > 1:
+            labels = [lab for lab in labels if {
+                _canon_token(t) for t in _alnum_tokens(lab) if t not in _GENERIC_SAMPLE_TOKENS
+            } <= said]
+        if len({_joined_canon(_alnum_tokens(lab)) for lab in labels}) == 1:
+            out.extend(lab for lab in labels if lab not in out)
+    return out
 
 
 def _label_belongs_on_table(label: str, blob: str, pool: list[str]) -> bool:
@@ -1723,12 +1803,20 @@ def _resolve_product_labels_for_table(
         primary_measures=primary_measures,
     )
     pool = _product_labels_on_table(bare)
+    if not hinted and (named := match_product_base_names(blob, pool)):
+        return named
     if hinted:
         resolved = _resolve_hints_against(hinted, pool, pool)
     else:
         resolved = match_value_samples(blob, pool)
-    kept = [label for label in resolved if _label_belongs_on_table(label, blob or " ".join(hinted), pool)]
-    return kept
+    # Exact and product-name matches are precise. Only speech matches need the said-words check.
+    exact = {label.casefold(): label for label in pool}
+    precise = {exact[h.casefold()] for h in hinted if h.casefold() in exact}
+    precise.update(label for hint in hinted for label in match_product_base_names(hint, pool))
+    # Resolved hints (e.g. the staple list for "staple food") count as said, beside the question.
+    said = " ".join([blob, *hinted]).strip()
+    return [label for label in resolved if label in precise or (
+        not is_product_group_label(label) and _label_belongs_on_table(label, said, pool))]
 
 
 def _resolve_hints_against(hints: list[str], exact_pool: list[str], fuzzy_pool: list[str]) -> list[str]:
@@ -1737,6 +1825,9 @@ def _resolve_hints_against(hints: list[str], exact_pool: list[str], fuzzy_pool: 
     out: list[str] = []
     for hint in hints:
         label = exact.get(hint.casefold())
+        if label is None:
+            named = match_product_base_names(hint, fuzzy_pool)
+            label = named[0] if named else None
         if label is None:
             matched = match_value_samples(hint, fuzzy_pool)
             label = matched[0] if matched else None
@@ -1814,19 +1905,7 @@ def compile_product_filter_sql(
         lits = ", ".join(_sql_literal(v) for v in resolved[:16])
         return f"AND {col} IN ({lits}) ", resolved
 
-    # The candidate labels can come from source vocabularies, while the filter
-    # below reads dim_product. Use its observed spelling for equivalent names.
-    dim_labels = column_samples_for_table(_PRODUCT_JOIN_DIM, _PRODUCT_LABEL_COL)
-    equivalent_labels: dict[frozenset[str], list[str]] = {}
-    for label in dim_labels:
-        key = frozenset(_canon_token(token) for token in _alnum_tokens(label))
-        equivalent_labels.setdefault(key, []).append(label)
-    canonical_labels: list[str] = []
-    for label in resolved:
-        key = frozenset(_canon_token(token) for token in _alnum_tokens(label))
-        matches = equivalent_labels.get(key, [])
-        canonical_labels.extend(matches or [label])
-    resolved = list(dict.fromkeys(canonical_labels))[:16]
+    resolved = resolved[:16]
 
     if product_spine:
         fk_col = _PRODUCT_FK_COL if _PRODUCT_FK_COL in {
@@ -2288,8 +2367,10 @@ def compile_semantic_filter(
         for name in [*(country_labels or []), *resolved]:
             if str(name).strip():
                 place_blob = re.sub(re.escape(str(name).strip()), " ", place_blob, flags=re.IGNORECASE)
-        subnational = match_subnational_geo_labels(place_blob)
-        geo_level = match_geo_level_label(place_blob)
+        # A country-grain table holds no regions; a regional breakdown is answered nationally.
+        national_grain = _country_grain(table_id)
+        subnational = [] if national_grain else match_subnational_geo_labels(place_blob)
+        geo_level = None if national_grain else match_geo_level_label(place_blob)
         extra: list[tuple[str, str]] = list(subnational)
         if geo_level:
             extra.append(("geo_level", geo_level))
@@ -2330,7 +2411,7 @@ def compile_semantic_filter(
             if len(resolved) == 1:
                 sql_parts.append(f"AND {col} = {_sql_literal(resolved[0])}")
             else:
-                lits = ", ".join(_sql_literal(v) for v in resolved[:32])
+                lits = ", ".join(_sql_literal(v) for v in resolved)
                 sql_parts.append(f"AND {col} IN ({lits})")
         if national and "geo_level" in col_names:
             sql_parts.append(f"AND geo_level = {_sql_literal(national)}")
@@ -2792,7 +2873,7 @@ def compile_table_bind_contract(
         provenance["spine_entities"] = "question"
 
     required_sql = " ".join(parts)
-    chosen_number = matched_numeric_column(bare, mb or query)
+    chosen_number = measure_column_for(bare, primary_measures) or matched_numeric_column(bare, mb or query)
     measure_cols = [chosen_number] if chosen_number else (measure_columns_mart(bare) or measure_columns(bare))
     anti = _bind_anti_patterns(bare, geo_column=gcol, time_column=tcol)
     if card:
@@ -2823,7 +2904,14 @@ def compile_table_bind_contract(
 
 def match_product_samples(table_id: str, blob: str) -> list[str]:
     """Dictionary-resolved product labels for SQL filters (not fact-column hash samples)."""
-    return _resolve_product_labels_for_table(table_id, blob=blob)
+    labels = _resolve_product_labels_for_table(table_id, blob=blob)
+    words = [t for t in _alnum_tokens(expand_speech_text(blob or "")) if t not in _GENERIC_SAMPLE_TOKENS]
+    if any(_canon_token(t) == "date" for t in words) and not any(
+        _canon_token(t) == "date" and not _calendar_date(words, i, i + 1) for i, t in enumerate(words)
+    ):
+        # Every fallback matcher reads "date" by its head word; a calendar date is never the fruit.
+        labels = [lab for lab in labels if _canon_token(_alnum_tokens(lab.split(",")[0])[0]) != "date"]
+    return labels
 
 
 def product_group_prefix(query: str) -> str:

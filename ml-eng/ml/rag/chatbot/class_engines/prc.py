@@ -54,10 +54,10 @@ class PrcEngine(ClassEngine):
                 value_hits={"country_iso3": iso_list},
             )
 
-        products = resolve_staple_products(query, facets)
         hits = bind_value_hits(card, query=query, facets=facets)
         hits["country_iso3"] = iso_list
-        if products:
+        # A named product keeps the price table's own name; the staple basket fills only its absence.
+        if not hits.get("product_name") and (products := resolve_staple_products(query, facets)):
             hits["product_name"] = products
 
         return build_planned_multi_table_result(

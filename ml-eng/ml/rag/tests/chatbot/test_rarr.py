@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import date
 from typing import Any
 
@@ -182,6 +183,21 @@ def test_rarr_mode_leaves_non_retrieval_routes_alone(monkeypatch: pytest.MonkeyP
     assert out["answer"] == "I am ADZA."
     assert "answer_mode" not in out
     assert out["rarr"]["status"] == "skipped"
+
+
+def test_rarr_mode_keeps_an_answer_with_verified_tables(monkeypatch: pytest.MonkeyPatch) -> None:
+    tables = "Food prices and production, 2015–2024\n\n| Yams [2] | t | 44,103,900 |"
+    fake = _FakeGraph({**_EVIDENCE_STATE, "answer": tables, "verified_tables": True})
+    monkeypatch.setattr(graph_mod, "_get_compiled_graph", lambda: fake)
+    seen = _stub_llm(monkeypatch, {"rarr_draft": "draft", "rarr_revise": "revised [Source 1]."})
+    out = graph_mod.run_rag("How have staple food prices and production changed in Nigeria since 2015?", answer_mode="rarr")
+    assert out["answer"] == tables
+    # The unused draft finishes in the background; let it land before the next test patches the LLM.
+    deadline = time.monotonic() + 5
+    while "rarr_draft" not in seen and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert "rarr_revise" not in seen
+    assert out["rarr"]["status"] == "skipped" and "verified data tables" in out["rarr"]["reason"]
 
 
 def test_rarr_mode_answers_clarify_route_from_draft(monkeypatch: pytest.MonkeyPatch) -> None:

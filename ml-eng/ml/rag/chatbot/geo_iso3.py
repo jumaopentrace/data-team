@@ -17,8 +17,15 @@ def _fold_country_name(value: str) -> str:
     return "".join(char for char in normalized if not unicodedata.combining(char)).casefold()
 
 
+# The two Congos are told apart by their capitals; bare "Congo" stays ambiguous.
+_CONGO_ALIASES = {
+    "dr congo": "COD", "drc": "COD", "congo-kinshasa": "COD", "congo kinshasa": "COD",
+    "congo - kinshasa": "COD", "congo-brazzaville": "COG", "congo brazzaville": "COG",
+    "congo - brazzaville": "COG",
+}
 _NAME_TO_ISO3: dict[str, str] = {
-    _fold_country_name(name): code for name, code in _AFRICA_COUNTRY_ISO3.items()
+    **_CONGO_ALIASES,
+    **{_fold_country_name(name): code for name, code in _AFRICA_COUNTRY_ISO3.items()},
 }
 _COUNTRY_NAMES_LONGEST_FIRST = tuple(sorted(_AFRICA_COUNTRY_ISO3, key=len, reverse=True))
 _ISO3_IN_SQL_RE = re.compile(
@@ -159,7 +166,10 @@ def resolve_geography_iso3(
 
     if not out and expanded_regions:
         for region in expanded_regions:
-            for country in countries_for_regions([str(region)]):
+            # The continent names no zone list; at warehouse grain it is every African country.
+            members = (list(_AFRICA_COUNTRY_ISO3.values()) if str(region).strip().lower() in ("africa", "african")
+                       else countries_for_regions([str(region)]))
+            for country in members:
                 _add(country)
 
     if not out:

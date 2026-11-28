@@ -145,7 +145,7 @@ def report_topic(
     entities_raw = dec.get("entities")
     entities: list[Any] = list(entities_raw) if isinstance(entities_raw, list) else []
     blob_parts.extend(str(e) for e in entities)
-    crops = match_product_samples("stg_faostat_production", " ".join(blob_parts))[:3]
+    crops = match_product_samples("agg_production_country_year"," ".join(blob_parts))[:3]
     crop_label = " and ".join(crops)
 
     year = ""
