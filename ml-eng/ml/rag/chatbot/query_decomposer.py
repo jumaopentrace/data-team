@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 
 from ml.rag.chatbot.agri_entities import CROP_ENTITY_RE as _CROP_ENTITY_RE
 from ml.rag.chatbot.agri_measure_ontology import MEASURES
+from ml.rag.chatbot.answer_scope import normalize_scope
 from ml.rag.chatbot.continental_scope import (
     wants_africa_default_scope as _continental_wants_default,
 )
@@ -735,6 +736,9 @@ def _merge_llm_decompose(
     job = _normalize_job(llm.get("job"))
     if job:
         out["job"] = job
+    topic_scope = normalize_scope(llm.get("topic_scope"))
+    if topic_scope:
+        out["topic_scope"] = topic_scope
     geo_scope = _normalize_geo_scope(llm.get("geo_scope"))
     if geo_scope:
         out["geo_scope"] = geo_scope

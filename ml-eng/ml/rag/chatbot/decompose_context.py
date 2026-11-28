@@ -10,6 +10,7 @@ if TYPE_CHECKING:
     from ml.rag.chatbot.graph import RAGGraphState
 
 from ml.rag.chatbot.agri_entities import CROP_COMMODITY_TERMS
+from ml.rag.chatbot.answer_scope import scope_prompt_block
 from ml.rag.chatbot.agri_measure_ontology import decompose_measure_vocabulary
 from ml.rag.chatbot.geo_regions import decompose_region_vocabulary
 from ml.rag.chatbot.plan_policy import plan_allows_cross_country
@@ -207,8 +208,9 @@ def format_decompose_system_prompt() -> str:
         f"job must be EXACTLY one of: {job_csv}\n{job_block}\n\n"
         f"geo_scope must be EXACTLY one of: {geo_scope_csv}\n\n"
         f"primary_measure_hints: array of measure ids from this list (may be empty): {measure_csv}\n\n"
+        f"{scope_prompt_block()}\n\n"
         "Return ONLY valid JSON with keys:\n"
-        "  intent, job, entities, geography, domains, geo_scope,\n"
+        "  intent, job, topic_scope, entities, geography, domains, geo_scope,\n"
         "  primary_measure_hints, fact_requirements, evidence_topics, time_start, time_end,\n"
         "  africa_panel (boolean, optional), africa_default (boolean, optional)\n\n"
         "Use time_start and time_end from the user message when it states that a time phrase "

@@ -1,0 +1,56 @@
+version: 1.0.0
+status: draft_requires_source_metadata_and_lineage
+purpose: A concrete mapping target, not an enabled RAG binding or a live database audit.
+repository_basis:
+  - data-eng/dbt/models/mart_dev/aggregates/agg_production_country_year.sql
+  - ml-eng/ml/rag/bq_mart_tables_yaml_files/agg_production_country_year.yml
+
+relation: mart_dev.agg_production_country_year
+reported_grain: Country x product x year x source, physical production only
+source_row_key: agg_production_country_year_key
+source_identity: source_key
+release_identity: A source release or query snapshot plus model commit; loaded_at alone does not identify a source publication.
+required_filters:
+  - Select one source_key per computed series.
+  - Match the Question place and each requested time window.
+  - Do not union this rollup with its fct_production inputs.
+
+dimensions:
+  place:
+    column: country_iso3
+    resolution: A source-qualified exact geography mapping; unresolved or null codes remain unavailable for calculations.
+  commodity:
+    column: product_key
+    resolution: Join dim_product and use a reviewed source-qualified commodity mapping; product_key is not an ontology ID.
+  product_form:
+    resolution: Resolve from source item metadata. Do not invent dry grain, shelled form, grade or moisture basis.
+  period:
+    column: year
+    resolution: Gregorian calendar-year interval only where source metadata confirms that accounting basis.
+  method:
+    resolution: Source method plus the physical-production dbt aggregation definition and model version.
+
+observations:
+  production_qty:
+    indicator: urn:opentrace:indicator:production_quantity
+    declared_unit: urn:opentrace:unit:t
+    record_kind: derived
+    transformation: sum(fct_production.production_qty), scoped by the reported grain
+    enable_when: Reviewed additive rule and contributing input lineage are available.
+  area_harvested:
+    indicator: urn:opentrace:indicator:harvested_area
+    declared_unit: urn:opentrace:unit:ha
+    record_kind: derived
+    transformation: sum(fct_production.area_harvested), scoped by the reported grain
+    enable_when: Reviewed additive rule and contributing input lineage are available.
+  yield_recomputed:
+    indicator: urn:opentrace:indicator:yield
+    declared_unit: urn:opentrace:unit:t_per_ha
+    record_kind: derived
+    transformation: production_qty / area_harvested
+    null_policy: Null from SAFE_DIVIDE is missing, never zero yield.
+    enable_when: Production and harvested area have matching source scope, form, units, support and positive denominator.
+
+verification_boundary:
+  checked: Column names, declared units, source-preserving grain, physical filter and ratio formula in the referenced working-tree files.
+  not_checked: Live values, actual upstream unit normalization, completeness, disjointness, product forms or the original workbook definitions.

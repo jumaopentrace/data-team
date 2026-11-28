@@ -1,0 +1,271 @@
+@prefix ot: <urn:opentrace:reasoning:> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix qb: <http://purl.org/linked-data/cube#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+
+# This is a serving profile. Nonconforming source records remain in Raw;
+# validation never edits a vocabulary, manufactures a dimension, or drops data.
+ot:ObservationShape a sh:NodeShape ; sh:targetClass ot:Observation ;
+    sh:nodeKind sh:IRI ;
+    sh:xone ( [ sh:class ot:NumericObservation ] [ sh:class ot:CategoricalObservation ] ) ;
+    sh:property [ sh:path ot:indicator ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:class ot:Indicator ; sh:node [ sh:property [ sh:path ot:reviewStatus ; sh:hasValue ot:Reviewed ] ] ] ;
+    sh:property [ sh:path ot:place ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Place ] ;
+    sh:property [ sh:path ot:period ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Period ] ;
+    sh:property [ sh:path ot:series ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Series ] ;
+    sh:property [ sh:path qb:dataSet ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:DatasetRelease ] ;
+    sh:property [ sh:path ot:sourceRecord ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:SourceRecord ] ;
+    sh:property [ sh:path ot:recordKind ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( ot:Observed ot:Estimated ot:Modelled ot:Derived ) ] ;
+    sh:property [ sh:path ot:commodity ; sh:maxCount 1 ; sh:class ot:Commodity ] ;
+    sh:property [ sh:path ot:productForm ; sh:maxCount 1 ; sh:class ot:ProductForm ] ;
+    sh:property [ sh:path ot:method ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:sparql [ sh:message "Observation, series, and source record must refer to the same dataset release and indicator." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          PREFIX qb: <http://purl.org/linked-data/cube#>
+          SELECT $this WHERE {
+            $this qb:dataSet ?release; ot:indicator ?indicator; ot:series ?series; ot:sourceRecord ?record.
+            FILTER (NOT EXISTS { ?series ot:release ?release; ot:indicator ?indicator }
+                 || NOT EXISTS { ?record ot:release ?release })
+          }""" ] ;
+    sh:sparql [ sh:message "Every required dimension must be present, single-valued, and an IRI." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this ?path WHERE {
+            $this ot:series/ot:profile/ot:requiredDimension ?path.
+            FILTER (NOT EXISTS { $this ?path ?v }
+                 || EXISTS { $this ?path ?a, ?b . FILTER (?a != ?b) }
+                 || EXISTS { $this ?path ?v . FILTER (!isIRI(?v)) })
+          }""" ] ;
+    sh:sparql [ sh:message "A dimension must be declared by this series profile; optional dimensions are single-valued IRIs." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this ?path WHERE {
+            $this ot:series/ot:profile ?profile; ?path ?v.
+            ?path a ot:DimensionProperty.
+            FILTER ((NOT EXISTS { ?profile ot:requiredDimension ?path }
+                  && NOT EXISTS { ?profile ot:optionalDimension ?path })
+                 || !isIRI(?v)
+                 || EXISTS { $this ?path ?other . FILTER (?v != ?other) })
+          }""" ] ;
+    sh:sparql [ sh:message "A commodity-specific indicator requires an explicit commodity; none is inferred from country or indicator name." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE {
+            $this ot:indicator/ot:requiresCommodity true.
+            FILTER NOT EXISTS { $this ot:commodity ?commodity }
+          }""" ] ;
+    sh:sparql [ sh:message "Duplicate semantic coordinate within one series and dataset release." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          PREFIX qb: <http://purl.org/linked-data/cube#>
+          SELECT $this WHERE {
+            $this ot:series ?series; qb:dataSet ?release.
+            ?other ot:series ?series; qb:dataSet ?release.
+            FILTER (STR($this) < STR(?other))
+            FILTER NOT EXISTS {
+              $this ?d ?v. ?d a ot:DimensionProperty.
+              FILTER NOT EXISTS { ?other ?d ?v }
+            }
+            FILTER NOT EXISTS {
+              ?other ?d ?v. ?d a ot:DimensionProperty.
+              FILTER NOT EXISTS { $this ?d ?v }
+            }
+          }""" ] ;
+    sh:sparql [ sh:message "Derived observations require a computation with a reviewed versioned rule and explicit input lineage." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          PREFIX prov: <http://www.w3.org/ns/prov#>
+          SELECT $this WHERE {
+            $this ot:recordKind ot:Derived.
+            FILTER NOT EXISTS {
+              $this prov:wasGeneratedBy ?activity; prov:wasDerivedFrom ?input.
+              ?activity a ot:Computation; prov:used ?input; ot:rule ?rule; ot:ruleVersion ?version.
+              ?rule a ot:Rule; ot:reviewStatus ot:Reviewed; ot:ruleVersion ?version.
+              ?input a ot:Observation.
+            }
+          }""" ] ;
+    sh:sparql [ sh:message "Modelled observations require a scenario and identified model run." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          PREFIX prov: <http://www.w3.org/ns/prov#>
+          SELECT $this WHERE {
+            $this ot:recordKind ot:Modelled.
+            FILTER NOT EXISTS {
+              $this ot:scenario ?scenario; prov:wasGeneratedBy ?run.
+              ?run a ot:ModelRun; ot:ruleVersion ?version.
+            }
+          }""" ] .
+
+ot:NumericShape a sh:NodeShape ; sh:targetClass ot:NumericObservation ;
+    sh:property [ sh:path ot:numericValue ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:decimal ] ;
+    sh:property [ sh:path ot:categoryValue ; sh:maxCount 0 ] ;
+    sh:property [ sh:path ot:unit ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Unit ;
+        sh:node [ sh:property [ sh:path ot:reviewStatus ; sh:hasValue ot:Reviewed ] ] ] ;
+    sh:sparql [ sh:message "Unit must be explicitly permitted and match the indicator quantity kind." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE {
+            $this ot:indicator ?indicator; ot:unit ?unit.
+            FILTER NOT EXISTS {
+              ?indicator ot:permittedUnit ?unit; ot:quantityKind ?kind.
+              ?unit ot:quantityKind ?kind.
+            }
+          }""" ] ;
+    sh:sparql [ sh:message "Value is outside the indicator's declared range." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+          SELECT $this WHERE {
+            $this ot:indicator ?indicator; ot:numericValue ?v.
+            OPTIONAL { ?indicator ot:minimum ?min }
+            OPTIONAL { ?indicator ot:maximum ?max }
+            BIND(IF(datatype(?v) = xsd:decimal &&
+                 REGEX(STR(?v), "^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)$"),
+                 ?v, "0"^^xsd:decimal) AS ?safeValue)
+            FILTER ((BOUND(?min) && ?safeValue < ?min) || (BOUND(?max) && ?safeValue > ?max))
+          }""" ] ;
+    sh:sparql [ sh:message "Stock observations require a reference instant; stocks cannot be summed over time." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE {
+            $this ot:indicator/ot:statisticType ot:Stock.
+            FILTER NOT EXISTS { $this ot:referenceInstant ?instant }
+          }""" ] ;
+    sh:property [ sh:path ot:referenceInstant ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] .
+
+ot:CategoricalShape a sh:NodeShape ; sh:targetClass ot:CategoricalObservation ;
+    sh:property [ sh:path ot:categoryValue ; sh:minCount 1 ; sh:maxCount 1 ; sh:class skos:Concept ] ;
+    sh:property [ sh:path ot:numericValue ; sh:maxCount 0 ] ;
+    sh:property [ sh:path ot:unit ; sh:maxCount 0 ] ;
+    sh:sparql [ sh:message "Category must belong to the indicator's declared code list." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+          SELECT $this WHERE {
+            $this ot:indicator ?indicator; ot:categoryValue ?category.
+            FILTER NOT EXISTS { ?indicator ot:categoryScheme ?scheme. ?category skos:inScheme ?scheme }
+          }""" ] .
+
+ot:IndicatorShape a sh:NodeShape ; sh:targetClass ot:Indicator ;
+    sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ; sh:uniqueLang true ] ;
+    sh:property [ sh:path skos:definition ; sh:minCount 1 ; sh:uniqueLang true ] ;
+    sh:property [ sh:path ot:domain ; sh:minCount 1 ; sh:class ot:Domain ] ;
+    sh:property [ sh:path ot:quantityKind ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:QuantityKind ] ;
+    sh:property [ sh:path ot:statisticType ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( ot:Extensive ot:Intensive ot:Stock ot:Ordinal ot:Index ot:Nominal ) ] ;
+    sh:property [ sh:path ot:aggregationPolicy ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( ot:SumDisjoint ot:RatioOfSums ot:WeightedMean ot:NoAggregation ) ] ;
+    sh:property [ sh:path ot:requiresCommodity ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path ot:reviewStatus ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( ot:Draft ot:Reviewed ot:Deprecated ) ] ;
+    sh:xone (
+        [ sh:property [ sh:path ot:permittedUnit ; sh:minCount 1 ; sh:class ot:Unit ] ;
+          sh:property [ sh:path ot:categoryScheme ; sh:maxCount 0 ] ]
+        [ sh:property [ sh:path ot:categoryScheme ; sh:minCount 1 ; sh:maxCount 1 ; sh:class skos:ConceptScheme ] ;
+          sh:property [ sh:path ot:permittedUnit ; sh:maxCount 0 ] ]
+    ) .
+
+ot:ProfileShape a sh:NodeShape ; sh:targetClass ot:ObservationProfile ;
+    sh:property [ sh:path ot:requiredDimension ; sh:minCount 4 ; sh:class ot:DimensionProperty ] ;
+    sh:property [ sh:path ot:requiredDimension ; sh:hasValue ot:indicator ] ;
+    sh:property [ sh:path ot:requiredDimension ; sh:hasValue ot:place ] ;
+    sh:property [ sh:path ot:requiredDimension ; sh:hasValue ot:period ] ;
+    sh:property [ sh:path ot:requiredDimension ; sh:hasValue ot:method ] ;
+    sh:property [ sh:path ot:optionalDimension ; sh:class ot:DimensionProperty ] ;
+    sh:sparql [ sh:message "A dimension cannot be both required and optional." ;
+        sh:select """PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE { $this ot:requiredDimension ?d; ot:optionalDimension ?d }""" ] .
+
+ot:SeriesShape a sh:NodeShape ; sh:targetClass ot:Series ;
+    sh:property [ sh:path ot:release ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:DatasetRelease ] ;
+    sh:property [ sh:path ot:indicator ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Indicator ] ;
+    sh:property [ sh:path ot:profile ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:ObservationProfile ] .
+
+ot:ReleaseShape a sh:NodeShape ; sh:targetClass ot:DatasetRelease ;
+    sh:property [ sh:path ot:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Source ] ;
+    sh:property [ sh:path ot:releaseVersion ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path prov:generatedAtTime ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:dateTime ] .
+
+ot:SourceRecordShape a sh:NodeShape ; sh:targetClass ot:SourceRecord ;
+    sh:property [ sh:path ot:release ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:DatasetRelease ] ;
+    sh:property [ sh:path ot:recordKey ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path ot:relation ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] .
+
+ot:PeriodShape a sh:NodeShape ; sh:targetClass ot:Period ;
+    sh:property [ sh:path ot:start ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:date ; sh:lessThan ot:endExclusive ] ;
+    sh:property [ sh:path ot:endExclusive ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:date ] ;
+    sh:property [ sh:path ot:calendar ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] .
+
+ot:PlaceShape a sh:NodeShape ; sh:targetClass ot:Place ;
+    sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ; sh:uniqueLang true ] ;
+    sh:property [ sh:path ot:placeKind ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( ot:CountryOrTerritory ot:AdministrativeArea ot:Market ot:Region ) ] ;
+    sh:property [ sh:path ot:iso2 ; sh:maxCount 1 ; sh:pattern "^[A-Z]{2}$" ] ;
+    sh:property [ sh:path ot:iso3 ; sh:maxCount 1 ; sh:pattern "^[A-Z]{3}$" ] .
+
+ot:MembershipShape a sh:NodeShape ; sh:targetClass ot:PlaceMembership ;
+    sh:property [ sh:path ot:member ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Place ] ;
+    sh:property [ sh:path ot:container ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Place ] ;
+    sh:property [ sh:path ot:membershipScheme ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ot:validDuring ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Period ] ;
+    sh:property [ sh:path prov:wasDerivedFrom ; sh:minCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:sparql [ sh:message "A place cannot be a member of itself." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE {
+            $this ot:member ?child; ot:container ?parent; ot:membershipScheme ?scheme.
+            FILTER (?child = ?parent)
+          }""" ] .
+
+ot:UnitShape a sh:NodeShape ; sh:targetClass ot:Unit ;
+    sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ; sh:uniqueLang true ] ;
+    sh:property [ sh:path ot:quantityKind ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:QuantityKind ] ;
+    sh:property [ sh:path ot:contextDependent ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path ot:reviewStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( ot:Draft ot:Reviewed ot:Deprecated ) ] ;
+    sh:property [ sh:path ot:conversionMultiplier ; sh:maxCount 1 ; sh:datatype xsd:decimal ; sh:minExclusive 0 ] ;
+    sh:property [ sh:path ot:conversionOffset ; sh:maxCount 1 ; sh:datatype xsd:decimal ] ;
+    sh:property [ sh:path ot:referenceUnit ; sh:maxCount 1 ; sh:class ot:Unit ] ;
+    sh:sparql [ sh:message "Context-dependent units cannot declare an unconditional conversion factor." ;
+        sh:select """PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE { $this ot:contextDependent true; ot:conversionMultiplier ?factor }""" ] .
+
+ot:RuleShape a sh:NodeShape ; sh:targetClass ot:Rule ;
+    sh:property [ sh:path ot:ruleVersion ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path ot:expression ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path ot:reviewStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( ot:Draft ot:Reviewed ot:Deprecated ) ] .
+
+ot:MappingShape a sh:NodeShape ; sh:targetClass ot:MappingAssertion ;
+    sh:property [ sh:path ot:mappingSource ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ot:mappingTarget ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ot:mappingRelation ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( ot:Exact ot:Close ot:Broader ot:Narrower ot:Related ot:Unresolved ) ] ;
+    sh:property [ sh:path ot:mappingScope ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:DatasetRelease ] ;
+    sh:property [ sh:path ot:reviewStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( ot:Draft ot:Reviewed ot:Deprecated ) ] ;
+    sh:property [ sh:path ot:rationale ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:sparql [ sh:message "Reviewed resolved mappings require a target and an identified reviewer." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE {
+            $this ot:reviewStatus ot:Reviewed; ot:mappingRelation ?relation.
+            FILTER (?relation != ot:Unresolved)
+            FILTER (NOT EXISTS { $this ot:mappingTarget ?target }
+                 || NOT EXISTS { $this ot:reviewedBy ?reviewer })
+          }""" ] .
+
+ot:ClaimShape a sh:NodeShape ; sh:targetClass ot:Claim ;
+    sh:property [ sh:path ot:claimType ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( ot:Reported ot:Calculated ot:Associated ot:Causal ot:Proposed ) ] ;
+    sh:property [ sh:path ot:supportedBy ; sh:minCount 1 ; sh:class prov:Entity ] ;
+    sh:sparql [ sh:message "A causal claim requires an identified causal method and evidence; structural conformance does not verify scientific validity." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE {
+            $this ot:claimType ot:Causal.
+            FILTER (NOT EXISTS { $this ot:causalMethod ?method }
+                 || NOT EXISTS { $this ot:evidence ?evidence. ?evidence a ot:Evidence })
+          }""" ] .

@@ -29,8 +29,10 @@ def render_verified_price_report(
     if not countries:
         return ""
     years = list(range(first.year, last.year + 1))
+    production = _production_series(sources)
+    title = "Food prices and production" if production else "Food-price changes"
     lines = [
-        f"Food-price changes, {first.year}–{last.year}", "",
+        f"{title}, {first.year}–{last.year}", "",
         "National food indicators and a sample of staple prices are shown separately. "
         "Figures are annual averages of available observations; a dash marks a missing year.",
     ]
@@ -68,11 +70,101 @@ def render_verified_price_report(
             lines.append(f"| {label} [{source_id}] | {unit or 'not recorded'} | " + " | ".join(cells) + f" | {change} |")
             dates.append(f"{row.get('requested_product') or label}: {row.get('latest_date')} [{source_id}]")
         lines.extend(("", "Latest observations — " + "; ".join(dates) + "."))
+        lines.extend(_production_table(production.get(country) or {}, years))
+    comparison = production_comparison(sources)
+    if comparison:
+        lines.extend(("", comparison))
     lines.extend(("", "The staple sample covers the available maize, rice, cassava, sorghum, millet and yam series; "
                   "it is not all foods or an official CPI basket. Market averages can change with the markets observed. "
                   "Current-year figures cover only the reported dates and remain partial. NGN and XAF levels are not "
                   "directly comparable; relative changes describe each series separately. pp means percentage points."))
     return "\n".join(lines)
+
+
+def _production_series(
+    sources: list[tuple[int, dict[str, Any]]],
+) -> dict[str, dict[tuple[str, str], tuple[int, dict[int, float]]]]:
+    """Country → (product, unit) → (first source id, {year: production}) from warehouse production rows."""
+    out: dict[str, dict[tuple[str, str], tuple[int, dict[int, float]]]] = {}
+    for source_id, item in sources:
+        meta = item.get("metadata") or {}
+        semantics = meta.get("value_semantics") or {}
+        row = meta.get("raw_row") or {}
+        if "production" not in str(meta.get("table_id") or "") or semantics.get("measure_label") != "production qty":
+            continue
+        product, country = str(row.get("product_name") or ""), str(row.get("country_name") or "")
+        try:
+            year, value = int(row["year"]), float(row["value"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not product or not country or not isfinite(value):
+            continue
+        key = (product, str(semantics.get("unit") or ""))
+        out.setdefault(country, {}).setdefault(key, (source_id, {}))[1][year] = value
+    return out
+
+
+def _growth_pct(values: dict[int, float]) -> float | None:
+    observed = sorted(values)
+    if len(observed) < 2 or not values[observed[0]]:
+        return None
+    return 100 * (values[observed[-1]] - values[observed[0]]) / values[observed[0]]
+
+
+def production_growth(sources: list[tuple[int, dict[str, Any]]]) -> dict[str, dict[str, float]]:
+    """Product → country → production change (%) over each country's observed years."""
+    out: dict[str, dict[str, float]] = {}
+    for country, series in _production_series(sources).items():
+        for (product, _unit), (_source_id, values) in series.items():
+            pct = _growth_pct(values)
+            if pct is not None:
+                out.setdefault(product, {})[country] = pct
+    return {product: by_country for product, by_country in out.items() if len(by_country) >= 2}
+
+
+def production_growth_leader(sources: list[tuple[int, dict[str, Any]]]) -> str:
+    """The country whose production grew fastest for most staples; empty on a tie or with one country."""
+    wins: dict[str, int] = {}
+    for by_country in production_growth(sources).values():
+        leader = max(by_country, key=by_country.__getitem__)
+        wins[leader] = wins.get(leader, 0) + 1
+    ranked = sorted(wins.items(), key=lambda item: -item[1])
+    if not ranked or (len(ranked) > 1 and ranked[0][1] == ranked[1][1]):
+        return ""
+    return ranked[0][0]
+
+
+def production_comparison(sources: list[tuple[int, dict[str, Any]]]) -> str:
+    """One verified sentence saying which country's production grew faster, staple by staple."""
+    growth = production_growth(sources)
+    if not growth:
+        return ""
+    faster: dict[str, list[str]] = {}
+    for product, by_country in sorted(growth.items()):
+        leader = max(by_country, key=by_country.__getitem__)
+        detail = " vs ".join(f"{country} {pct:+,.0f}%" for country, pct in sorted(by_country.items()))
+        faster.setdefault(leader, []).append(f"{product} ({detail})")
+    return " ".join(
+        f"Production grew faster in {country} for {len(items)} of {len(growth)} staples: {'; '.join(items)}."
+        for country, items in sorted(faster.items(), key=lambda item: -len(item[1]))
+    )
+
+
+def _production_table(series: dict[tuple[str, str], tuple[int, dict[int, float]]], years: list[int]) -> list[str]:
+    if not series:
+        return []
+    lines = [
+        "", "Staple production",
+        "| Product | Unit | " + " | ".join(map(str, years)) + " | Change over available years |",
+        "|---|---|" + "---:|" * (len(years) + 1),
+    ]
+    for (product, unit), (source_id, values) in sorted(series.items()):
+        cells = [f"{values[year]:,.0f}" if year in values else "—" for year in years]
+        observed = sorted(year for year in values if year in years)
+        pct = _growth_pct({year: values[year] for year in observed})
+        change = "—" if pct is None else f"{pct:+,.2f}% ({observed[0]}–{observed[-1]})"
+        lines.append(f"| {product} [{source_id}] | {unit or 'not recorded'} | " + " | ".join(cells) + f" | {change} |")
+    return lines
 
 
 def render_verified_price(

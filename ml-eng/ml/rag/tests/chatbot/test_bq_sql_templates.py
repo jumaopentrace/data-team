@@ -65,7 +65,7 @@ def test_build_mart_point_fact_sql_uses_nga() -> None:
     assert "NGA" in sql
     assert "2022" in sql
     assert "dim_product" in sql
-    assert "product_name = 'Maize'" in sql
+    assert "product_name = 'Maize (corn)'" in sql
     assert "product_key = 'Maize'" not in sql
     assert "source_key" in sql
     assert "production_grain" in sql
@@ -81,9 +81,9 @@ def test_compile_semantic_filter_fct_production_maize() -> None:
         dataset="mart_dev",
         blob="maize production Nigeria 2022",
     )
-    assert labels == ["Maize"]
+    assert labels == ["Maize (corn)"]
     assert "dim_product" in sql
-    assert "product_name = 'Maize'" in sql
+    assert "product_name = 'Maize (corn)'" in sql
     assert "product_key = 'Maize'" not in sql
 
 
@@ -114,8 +114,9 @@ def test_compile_product_filter_fct_trade_maize() -> None:
         blob="rice export Nigeria 2022",
         labels=["Rice"],
     )
-    assert labels == ["Rice, milled"]
-    assert "product_name = 'Rice, milled'" in sql
+    # fct_trade stores FAOSTAT "Rice" beside "Rice, milled"; the said name wins.
+    assert labels == ["Rice"]
+    assert "product_name = 'Rice'" in sql
     assert "product_name IN" not in sql
 
 
@@ -149,7 +150,8 @@ def test_mart_point_fact_routes_to_agg_for_single_country() -> None:
     assert hit["template"] == "mart_point_fact"
     assert hit["table_id"] in ("agg_production_country_year", "agg_production_annual", "fct_production")
     assert hit["table_id"] in hit["sql"]
-    assert "product_name = 'Maize'" in hit["sql"]
+    # agg tables store "Maize"; fct_production reads dim_product's "Maize (corn)".
+    assert "product_name = 'Maize'" in hit["sql"] or "product_name = 'Maize (corn)'" in hit["sql"]
     assert "LIMIT 1" in hit["sql"]
 
 
@@ -302,3 +304,18 @@ def test_build_mart_season_climate_sql_uses_fct_yield() -> None:
     )
     assert "fct_yield" in sql
     assert "KEN" in sql
+
+
+def test_staple_basket_keeps_product_filter_on_production_aggregate() -> None:
+    from ml.rag.chatbot.bq_table_schema_yaml import compile_semantic_filter
+
+    clause = compile_semantic_filter(
+        "agg_production_country_year",
+        "product",
+        blob="How have staple food prices and production changed in Nigeria since 2015?",
+        project_id="p",
+        dataset="d",
+        labels=["Maize", "Rice", "Cassava", "Sorghum", "Millet", "Yam"],
+    )
+    assert clause is not None
+    assert "product_name IN ('Maize (corn)', 'Rice', 'Cassava, fresh', 'Sorghum', 'Millet', 'Yams')" in clause.sql

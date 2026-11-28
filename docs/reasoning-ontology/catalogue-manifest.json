@@ -1,0 +1,104 @@
+{
+  "version": "1.0.0",
+  "basis": "Repository working-tree files identified by SHA-256; not a live warehouse audit",
+  "counts": {
+    "catalogue_entities": 33271,
+    "entity_types": {
+      "animal": 15326,
+      "animal_group": 4,
+      "by_product": 169,
+      "commodity": 266,
+      "commodity_aggregate": 29,
+      "crop": 5535,
+      "crop_group": 12,
+      "disease_pest": 861,
+      "equipment": 729,
+      "farming_system": 87,
+      "indicator_class": 15,
+      "input": 591,
+      "measure": 1123,
+      "organism": 2613,
+      "process": 2965,
+      "product": 1137,
+      "season": 22,
+      "service": 103,
+      "trade_commodity": 1653,
+      "unit": 11,
+      "value_chain_stage": 6,
+      "variety": 14
+    },
+    "repository_geography_rows": 251,
+    "warehouse_indicator_classes": 15
+  },
+  "indicator_classes": {
+    "EL": "Economic and livelihood",
+    "GYI": "Gender, youth and inclusion",
+    "FVC": "Food system and value chain",
+    "FS": "Food security and nutrition",
+    "PROD": "Agricultural production",
+    "PRC": "Prices and markets",
+    "CLIM": "Climate and weather",
+    "SOIL": "Soil health and land",
+    "AH": "Animal health",
+    "VEG": "Vegetation",
+    "ENV": "Environment and emissions",
+    "INP": "Inputs",
+    "HDI": "Human development",
+    "BIO": "Biodiversity and protection",
+    "RES": "Research system"
+  },
+  "verification": {
+    "proposed_domains": 24,
+    "reference_indicator_definitions": 12,
+    "reviewed_reference_definitions": 3,
+    "original_214_indicator_workbook": "Not present as a verified source catalogue for this package",
+    "original_287_value_systems": "Not reconciled; do not conflate catalogue entities with value chains",
+    "source_records": "Preserved as supplied; export does not confer review approval",
+    "geo_memberships": "No regional membership or sovereignty is inferred from ISO codes"
+  },
+  "sources": [
+    {
+      "path": "ml-eng/opentrace_ontology/seeds/ontology_codes.csv",
+      "sha256": "409d9f96a7ec0bccf245dc930ee2cba78f28553f52a2d4f5c57b5dcb15eb80dd",
+      "rows": 61528
+    },
+    {
+      "path": "ml-eng/opentrace_ontology/seeds/ontology_entities.csv",
+      "sha256": "c0b25fb115c0f4462defbd728e52b1ee55abd5ac01ff89acef7822d0e5318c3b",
+      "rows": 33271
+    },
+    {
+      "path": "ml-eng/opentrace_ontology/seeds/ontology_relations.csv",
+      "sha256": "1df1ab4e7ed3ee04880cf70376395f532eb53d5dc1591d442a17faf7d5e9b207",
+      "rows": 36193
+    },
+    {
+      "path": "ml-eng/opentrace_ontology/seeds/ontology_value_map.csv",
+      "sha256": "2970c4f7436f79b707324d3f6afc15aa0f2c40ea74269de11cdfe9a8ae938e96",
+      "rows": 7656
+    },
+    {
+      "path": "ml-eng/opentrace_ontology/seeds/ontology_warehouse_map.csv",
+      "sha256": "020821c575574a24c2634fc963498dbda40b82bf38688cccfa2b1e321199c94d",
+      "rows": 1337
+    },
+    {
+      "path": "ml-eng/opentrace_ontology/seeds/ontology_aliases.csv.gz",
+      "sha256": "9751ff3f79a7d676b74841fbbbefa9160d9864d2eef7dc45407eea5c913868eb",
+      "rows": 322820
+    },
+    {
+      "path": "ml-eng/opentrace_ontology/ontology_build/inputs/iso3166.csv",
+      "sha256": "0e1f23979b5857ceed5a109e5b2d02125f981f59bde8291e9cdce1e3d30a6040",
+      "rows": 251
+    },
+    {
+      "path": "ml-eng/ml/rag/helpers/mart_indicator_classes.yaml",
+      "sha256": "29985a930499758f1eb1730fa971d6851ab93b935669725ffdd14282b2be178b"
+    }
+  ],
+  "export": {
+    "triples": 370891,
+    "format": "N-Triples"
+  }
+}

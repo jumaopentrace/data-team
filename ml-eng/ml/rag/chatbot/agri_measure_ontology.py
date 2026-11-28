@@ -109,6 +109,25 @@ MEASURES: dict[str, MeasureSpec] = {
         recency_tier="historical_ok",
         indicator_classes=("PROD",),
     ),
+    "area_harvested": MeasureSpec(
+        id="area_harvested",
+        aliases=(
+            "area harvested",
+            "harvested area",
+            "hectares harvested",
+            "harvested hectares",
+            "land harvested",
+            "harvested land",
+        ),
+        corpus_domains=("Agricultural Production & Yield",),
+        bq_index_domains=("production", "faostat"),
+        candidate_tables=("agg_production_country_year",),
+        filter_hints="FAOSTAT country-year area_harvested (ha); not cropland, land use or protected area",
+        crop_required=True,
+        default_task_mode="fact_lookup",
+        recency_tier="historical_ok",
+        indicator_classes=("PROD",),
+    ),
     "trade": MeasureSpec(
         id="trade",
         aliases=(
@@ -657,6 +676,7 @@ _PRIORITY_IDS: tuple[str, ...] = (
     "employment_share",
     "labour_productivity",
     "socio_economic",
+    "area_harvested",
     "land_inputs",
     "emissions",
     "livestock",

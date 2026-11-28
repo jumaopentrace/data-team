@@ -245,7 +245,14 @@ def _bare_table_name(raw: str) -> str:
 
 
 def referenced_tables(sql: str) -> set[str]:
-    """Extract bare table names from FROM/JOIN clauses (any id, not only stg_*)."""
+    """Extract bare table names from FROM/JOIN clauses (any id, not only stg_*).
+
+    A parsed statement names its physical tables by scope, so CTE names are not tables;
+    the pattern scan remains for fragments that do not parse.
+    """
+    root, _ = parse_select(sql)
+    if root is not None:
+        return {ref.name for ref in physical_tables(root)}
     out: set[str] = set()
     for match in _FROM_JOIN_TABLE_RE.finditer(sql or ""):
         bare = _bare_table_name(match.group(1))

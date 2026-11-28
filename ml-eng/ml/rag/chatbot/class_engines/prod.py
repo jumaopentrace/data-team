@@ -15,6 +15,9 @@ from ml.rag.chatbot.schema_card import load_schema_card
 from ml.rag.chatbot.value_index import resolve_geography_iso3
 
 
+_PER_CROP_MEASURES = frozenset({"yield", "area_harvested"})
+
+
 class ProdEngine(ClassEngine):
     class_code = "PROD"
 
@@ -74,6 +77,17 @@ class ProdEngine(ClassEngine):
         products = resolve_staple_products(query, facets, bundles=bundles)
         if products:
             hits["product_name"] = products
+        measures = facets.get("primary_measures") if isinstance(facets.get("primary_measures"), list) else []
+        if not hits.get("product_name") and measures and set(measures) <= _PER_CROP_MEASURES:
+            # Hectares or t/ha summed across every product is not an answer to any question.
+            return EngineResult(
+                class_code="PROD",
+                status="planner_error",
+                table_id=plans[0].table_id,
+                sql=None,
+                caveats=["product_unresolved"],
+                value_hits={"country_iso3": iso_list},
+            )
 
         return build_planned_multi_table_result(
             class_code="PROD",

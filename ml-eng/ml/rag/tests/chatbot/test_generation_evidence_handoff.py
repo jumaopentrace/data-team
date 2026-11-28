@@ -10,8 +10,10 @@ from ml.rag.retrievers.bq_retriever import BQRetriever
 
 
 @pytest.mark.parametrize("model_status", ["complete", "timeout", "length"])
-def test_food_price_report_keeps_each_country_history_and_document_context(monkeypatch, model_status):
-    monkeypatch.setenv("RAG_GENERATE_CONTEXT_MAX_CHARS", "8000")
+# 1500 chars: the warehouse rows alone overflow the prompt budget, and the document must still reach the model.
+@pytest.mark.parametrize("context_chars", ["8000", "1500"])
+def test_food_price_report_keeps_each_country_history_and_document_context(monkeypatch, model_status, context_chars):
+    monkeypatch.setenv("RAG_GENERATE_CONTEXT_MAX_CHARS", context_chars)
     monkeypatch.setenv("RAG_GENERATE_MAX_TOKENS", "8192")
     query = "Detailed analysis of food price changes in Nigeria and Cameroon since 2020."
     dec = {"job": "trend", "geography": ["Nigeria", "Cameroon"], "entities": [],

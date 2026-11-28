@@ -731,7 +731,7 @@ def _geo_clause_for_template(
     col = _mart_geo_col(table_id)
     if len(resolved) == 1:
         return f"AND {col} = {_sql_literal(resolved[0])} "
-    lits = ", ".join(_sql_literal(c) for c in resolved[:32])
+    lits = ", ".join(_sql_literal(c) for c in resolved)
     return f"AND {col} IN ({lits}) "
 
 

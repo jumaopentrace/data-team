@@ -1,0 +1,25 @@
+{
+  "checked_date": "2026-11-28",
+  "python": "3.12.14",
+  "pyshacl": "0.40.2",
+  "rdflib": "7.6.0",
+  "checks": {
+    "turtle_files_parsed": 4,
+    "yaml_contract_files_parsed": 2,
+    "shacl_meta_validation": "pass",
+    "synthetic_reference_graph": "pass",
+    "competency_tests_passed": 26,
+    "competency_tests_failed": 0,
+    "catalogue_export_parsed": "pass",
+    "catalogue_export_distinct_triples": 370891,
+    "source_entities_preserved_in_export": 33271,
+    "mart_indicator_classes_preserved_in_export": 15
+  },
+  "not_verified": [
+    "Live warehouse values, source unit normalization and full lineage",
+    "Original workbook's 214 definitions and 287 value systems",
+    "Geographical or statistical completeness and disjointness",
+    "Scientific validity of causal claims",
+    "Production RAG integration"
+  ]
+}

@@ -1,0 +1,143 @@
+version: 1.0.0
+status: reference_specification
+execution: These contracts specify engine obligations; YAML text is not an arithmetic or causal inference engine.
+
+principles:
+  vocabulary: Open to new concepts; absence means unknown, not false or universally applicable.
+  raw: Preserve source values and unresolved records in immutable Raw.
+  serving: Serve only observations that satisfy the validation profile and operation preconditions.
+  authority: The intelligence system proposes operations; the executor checks contracts and performs arithmetic.
+  sources: Do not blend different Sources. Compare them separately with attribution when appropriate.
+  confidence: Record evidence and uncertainty; do not fabricate numeric confidence from vocabulary membership or coverage letters.
+  identifiers: Stable namespaced IRIs; approval changes review status, never identity.
+  missing: Null, zero, not applicable, suppressed, unknown and out of coverage remain distinct.
+  counts: Vocabulary counts are derived from versioned catalogues, never embedded as world constraints.
+
+identity:
+  source_record: [dataset_release, source_relation, source_primary_key]
+  observation_record: [source_record, measure_column, transformation_version]
+  semantic_cell: [dataset_release, series, all_required_and_present_optional_dimensions]
+  series_split_on: [indicator, method, population_definition, source, frequency, statistical_basis]
+  wide_row: One source row can emit several observations with distinct indicators and the same source record.
+  duplicates: Conflicting values at one semantic cell are a validation failure, not values to average.
+  revisions: New dataset releases preserve old observations. Queries name their as-of release.
+
+dimension_rules:
+  scope: Profiles declare required and optional dimensions for each dataset family.
+  optional_absence: Absence is not Total, Current Situation, All ages, Both sexes, or National.
+  geography: Name a boundary version and membership scheme before geographical rollup.
+  time: Intervals are start-inclusive and end-exclusive, with an explicit calendar.
+  seasons: Country-specific seasons can cross calendar years; preserve harvest year and season separately.
+  scenario: Observed/current assessments and projections remain distinct series or coordinates.
+  population: Numerator and denominator must use the same sex, age, sector and population definition.
+  product: Preserve species, variety, product form, processing stage, moisture basis and grade when supplied.
+  membership: A scheme-specific membership graph must be acyclic during every overlapping validity interval.
+
+mapping_policy:
+  input_key: [source_namespace, dataset_release, relation, field, source_code_or_literal]
+  relations: [exact, close, broader, narrower, related, unresolved]
+  automatic_equivalence: Only a reviewed exact mapping can supply a canonical analytical identity.
+  broader_mapping: Useful for discovery; does not license quantity substitution or aggregation.
+  lexical_match: A candidate requiring context and review; prefix rules are not definitions.
+  unknown_unit: Preserve the literal; do not append it automatically to permitted units.
+  local_measures: Conversion evidence must specify commodity, form, package, place, dates and uncertainty.
+  biological_identity: A taxon, a cultivar, its harvested product and its processed by-product are not aliases.
+
+preflight:
+  - Preserve Question place and each requested time window independently.
+  - Resolve reviewed source-qualified mappings; retain unresolved ambiguity.
+  - Select a Mart fact family and one representation, detailed or aggregate.
+  - Bind the complete profile, measure, source, release, units and statistical basis.
+  - Validate observations before numerical operations.
+  - Check operation-specific compatibility, support coverage and denominator conditions.
+  - Execute deterministic arithmetic; attach the actual inputs and rule version.
+  - Separate reported, calculated, associated, causal and proposed claims in the explanation.
+
+operations:
+  applicability:
+    returns: [applicable, inapplicable, unknown]
+    rules:
+      - An explicit reviewed restriction can establish inapplicability.
+      - A missing crop-country production link establishes unknown, not impossible.
+      - Missing applicability metadata does not establish universal applicability.
+  lookup:
+    requires: [reviewed_exact_mappings, complete_question_scope, conforming_observations]
+    returns: Values with original and normalized units, source, release, period and dimensions.
+  compare:
+    requires:
+      - Same indicator definition, product form, statistical basis and population definition.
+      - Compatible units with an evidenced transformation when needed.
+      - Compatible boundaries, reporting windows, methods and scenario semantics.
+      - Every difference in the intentionally compared axes is explicit.
+    different_sources: Present separate attributed series; do not merge or silently switch source.
+    percent_change: 100 * (new - old) / old
+    percent_change_guard: old > 0, ratio-scale variable, and comparable periods
+    percentage_points: new_percent - old_percent
+    ordinal_guard: No mean, percent change, or distance calculation on category codes.
+  aggregate:
+    requires:
+      - Indicator and operation-specific policy permit this axis of aggregation.
+      - One source, compatible releases, method, units and statistical basis.
+      - Declared disjoint support, no subtotal plus component, no raw plus aggregate duplicates.
+      - Complete coverage for a result labelled as the total of the requested region or interval.
+    extensive: Sum only across disjoint places, periods, or categories for which additivity is declared.
+    intensive: Recompute from matching numerators and denominators, or use documented valid weights.
+    stock: Do not sum reference instants across time.
+    price: No universal average; specify price type, market basket and weights, currency and price basis.
+    rainfall: Sum nonoverlapping time intervals at fixed spatial support; use spatial weights across places.
+    ipc_population: Do not add Phase 3+ to its constituent phases; assessed geographies must not overlap.
+    incomplete_support: Return the explicitly named subset and coverage; do not label it a full regional total.
+    unresolved_local_unit: Return unknown with the missing conversion evidence.
+  derive_yield:
+    rule: urn:opentrace:reasoning:YieldRule
+    rule_version: 1.0.0
+    numerator: production_quantity
+    denominator: harvested_area
+    formula: sum(production_t) / sum(harvested_area_ha)
+    output_unit: t_per_ha
+    requires:
+      - Match source, release, commodity, product form, method, harvest period and spatial support.
+      - Every numerator has a corresponding denominator; a missing value is not zero.
+      - Summed harvested area is strictly positive.
+      - Components are disjoint and do not include their subtotal.
+    forbidden: [simple_mean_of_yields, production_divided_by_total_cropland, zero_denominator, cross_source_ratio]
+  explain:
+    returns:
+      - Claim type, scope, value, unit and reference period.
+      - Source record identifiers, dataset releases and actual contributing observations.
+      - Transformations, computation rule/version and denominator or weighting basis.
+      - Coverage, exclusions, uncertainty and reasons an operation was unsupported.
+  investigate:
+    returns: Evidence needs and candidate explanations, labelled as hypotheses.
+    forbidden: Inferring a measured outcome or fixed time lag from a related-concept edge alone.
+
+claim_types:
+  reported: Directly stated in cited evidence; retain the source's qualification.
+  calculated: Deterministic result with reproducible inputs and rule version.
+  associated: Context-specific observed association; no causal interpretation is implied.
+  causal: Requires an identified causal design, applicability conditions, evidence and scientific review.
+  proposed: A hypothesis or recommendation; do not present as an observed or calculated fact.
+
+investigation_patterns:
+  drought_production_prices:
+    status: proposed
+    candidate_path: [water_stress, crop_production, market_supply, retail_price, food_access]
+    evidence_needed: [local_crop_calendar, water_stress_definition, production_series, trade_and_stocks, market_prices]
+    effect_direction: Not asserted as a universal rule.
+    time_lag: Must be established for the specific crop, place, season and market.
+  export_restriction:
+    status: proposed
+    candidate_path: [policy_event, enforcement, trade_flows, domestic_supply, prices]
+    evidence_needed: [dated_legal_scope, enforcement, exemptions, informal_trade, baseline, observed_market_response]
+    effect_direction: Neither zero exports nor lower domestic prices follows automatically.
+
+failure_results:
+  invalid: Structural or semantic validation failed; include violations.
+  unknown: Required mapping, evidence or compatibility information is missing.
+  unsupported: The requested operation is not licensed by its contract.
+  valid: Preconditions passed; include the computed result and lineage.
+
+enforcement_boundary:
+  executable_here: RDF syntax, SHACL constraints, membership cycles, controlled indicator metadata, and adversarial competency checks.
+  engine_obligations: SQL binding, actual dataset coverage/disjointness, conversion evidence, calculation execution and causal review.
+  warning: A SHACL pass certifies graph conformance, not source truth, statistical validity, full Data Cube conformance, or causal validity.

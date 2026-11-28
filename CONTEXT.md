@@ -105,3 +105,41 @@ _Avoid_: treating every row in a class as one series
 **ACF**:
 The claim fields carried on a fact, and the score of evidence that was actually cited. Those are not the same thing.
 _Avoid_: reading a Gap as a warehouse failure
+
+### Reasoning vocabulary
+
+**Reasoning indicator**:
+A definition of one measured or classified quantity, including its population and statistical basis. Several Reasoning indicators can belong to one Indicator class.
+_Avoid_: treating a routing class or a source column name as a complete quantity definition
+
+**Observation**:
+One reported or calculated value for a Reasoning indicator at explicitly stated coordinates, supported by a Source record and Dataset release.
+_Avoid_: treating every wide source row as one measurement
+
+**Observation support**:
+The geographical area, market or population to which an Observation applies. Evidence for a finer support must still respect the Question place.
+_Avoid_: treating membership in a Place as proof of complete coverage of that Place
+
+**Observation profile**:
+The required and optional coordinates that distinguish values in a family of Observations.
+_Avoid_: assuming an absent coordinate means Total or National
+
+**Dataset release**:
+An identified version of evidence from one Source, preserving what was available at a stated release or snapshot.
+_Avoid_: treating a later warehouse load time as a new source publication
+
+**Commodity form**:
+The physical or processing state of a commodity, such as in-shell, shelled, fresh or dried, that affects what its quantity means.
+_Avoid_: treating a different form as a spelling variant
+
+**Mapping assertion**:
+A source-scoped, reviewable statement connecting a source concept to a canonical concept with an explicit relationship.
+_Avoid_: treating a lexical match or broader concept as exact equivalence
+
+**Value chain**:
+The activities and transformations through which a commodity moves between production and use.
+_Avoid_: using a commodity name as a count of complete value chains
+
+**Hypothesis**:
+A possible explanation whose applicability and supporting evidence remain to be established.
+_Avoid_: treating a related-concept path as a measured outcome or causal conclusion

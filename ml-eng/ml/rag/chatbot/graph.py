@@ -29,6 +29,7 @@ from ml.rag.chatbot.active_request import (
     resolve_turn,
     resolved_request_text,
 )
+from ml.rag.chatbot.africa_rank import plan_africa_production_rank
 from ml.rag.chatbot.agri_measure_ontology import (
     MEASURES,
     MeasureHit,
@@ -886,6 +887,7 @@ class RAGGraphState(ACFState, total=False):
     generate_input_chars: int | None
     generate_length_capped_calls: int | None
     generate_finish_reason: str | None
+    verified_tables: bool | None
 
 
 def _reasoner_from_state(state: RAGGraphState) -> ReasonerPlan | None:
@@ -1129,7 +1131,7 @@ def node_decompose(state: RAGGraphState) -> RAGGraphState:
             (not meta)
             and (not product)
             and (not greeting)
-            and is_out_of_scope_query(user_q, dec)
+            and (dec.get("topic_scope") == "out_of_scope" or is_out_of_scope_query(user_q, dec))
         )
         lang_unknown = (
             (not meta)
@@ -2134,6 +2136,8 @@ def _build_bq_sql_plan(
     requirement_plan = plan_fact_requirements(turn, query=q, facets=dec)
     if requirement_plan is not None:
         return normalize_bq_plan(requirement_plan, plan_source="turn_requirements")
+    if (ranking := plan_africa_production_rank(turn, query=q, facets=dec)) is not None:
+        return normalize_bq_plan(ranking, plan_source="engine")
 
     rp_raw = state.get("reasoner_plan")
     reasoner = ReasonerPlan.from_dict(rp_raw if isinstance(rp_raw, dict) else None)
@@ -2141,7 +2145,10 @@ def _build_bq_sql_plan(
         return normalize_bq_plan(reasoner_plan_to_bq_plan(reasoner), plan_source="slot_reasoner")
 
     if sp and sp.classes:
-        engine_results = run_class_engines(q, supervisor_plan=sp, facets=dec)
+        # The turn's requirements, not the decomposer's first guess, say which measure to bind.
+        measures = list(dict.fromkeys(fact.measure_id for fact in turn.facts))
+        engine_facets = {**dec, "primary_measures": measures} if measures else dec
+        engine_results = run_class_engines(q, supervisor_plan=sp, facets=engine_facets)
         plan = engine_results_to_bq_plan(engine_results, rationale=sp.rationale)
         plan["supervisor_plan"] = sp.to_dict()
         if not plan.get("bq_sql_queries") and not plan.get("bind_contracts"):
@@ -3596,6 +3603,7 @@ def node_generate(state: RAGGraphState) -> RAGGraphState:
         "generate_length_capped_calls": length_capped_call_count(purpose="generate"),
         "generate_finish_reason": last_finish_reason(purpose="generate"),
         "error": getattr(revised_result, "error", None),
+        "verified_tables": getattr(revised_result, "verified_tables", False),
         **acf_result_to_state(acf),
         **{k: True for k in exec_flags if exec_flags.get(k)},
     }
@@ -4249,8 +4257,14 @@ def _draft_and_retrieve(
         # Meta, product, social and language-help routes answer without retrieval and keep
         # their answer; the unused draft finishes in the background. A clarify route would
         # leave the user without an answer, so RARR answers it from the draft instead.
-        if not out.get("answer_outcome") and out.get("task_mode") != "clarify":
+        # An out-of-scope refusal is final whatever its task mode.
+        social = out.get("is_out_of_scope_query") or out.get("is_greeting_query")
+        if social or (not out.get("answer_outcome") and out.get("task_mode") != "clarify"):
             stages["skip"] = "route did not retrieve evidence"
+            return out
+        # Tables rendered from warehouse rows are already verified; a revised draft would replace them.
+        if out.get("verified_tables"):
+            stages["skip"] = "answer has verified data tables; evidence answer kept"
             return out
         try:
             stages["draft"], stages["draft_ms"] = pending.result(timeout=remaining_seconds(None))

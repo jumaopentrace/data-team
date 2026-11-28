@@ -1,0 +1,77 @@
+@prefix ot: <urn:opentrace:reasoning:> .
+@prefix ex: <urn:opentrace:example:> .
+@prefix ind: <urn:opentrace:indicator:> .
+@prefix unit: <urn:opentrace:unit:> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix qb: <http://purl.org/linked-data/cube#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+
+# Every value and subnational place in this file is synthetic demonstration data.
+# No observation is represented as an actual Kenyan or FAOSTAT measurement.
+ex:source a ot:Source ; skos:prefLabel "Synthetic production fixture"@en .
+ex:release a ot:DatasetRelease ; ot:source ex:source ; ot:releaseVersion "fixture-1" ;
+    prov:generatedAtTime "2026-11-28T00:00:00Z"^^xsd:dateTime .
+ex:year2023 a ot:Period ; ot:start "2023-01-01"^^xsd:date ;
+    ot:endExclusive "2024-01-01"^^xsd:date ; ot:calendar ex:gregorian .
+ex:KEN a ot:Place ; skos:prefLabel "Kenya"@en ; ot:iso2 "KE" ; ot:iso3 "KEN" ; ot:placeKind ot:CountryOrTerritory .
+ex:areaA a ot:Place ; skos:prefLabel "Synthetic area A"@en ; ot:placeKind ot:AdministrativeArea ; ot:boundaryVersion "fixture-1" .
+ex:areaB a ot:Place ; skos:prefLabel "Synthetic area B"@en ; ot:placeKind ot:AdministrativeArea ; ot:boundaryVersion "fixture-1" .
+ex:memberA a ot:PlaceMembership ; ot:member ex:areaA ; ot:container ex:KEN ;
+    ot:membershipScheme ex:synthetic_admin ; ot:validDuring ex:year2023 ; prov:wasDerivedFrom ex:source .
+ex:memberB a ot:PlaceMembership ; ot:member ex:areaB ; ot:container ex:KEN ;
+    ot:membershipScheme ex:synthetic_admin ; ot:validDuring ex:year2023 ; prov:wasDerivedFrom ex:source .
+
+<urn:opentrace:entity:OT:CROP:maize> a ot:Commodity ; skos:notation "OT:CROP:maize" ; skos:prefLabel "maize"@en .
+ex:dryGrain a ot:ProductForm ; skos:prefLabel "Dry grain, synthetic declared basis"@en .
+
+ex:profile a ot:ObservationProfile ;
+    ot:requiredDimension ot:indicator, ot:place, ot:period, ot:method, ot:commodity, ot:productForm .
+ex:productionSeries a ot:Series ; ot:release ex:release ; ot:profile ex:profile ; ot:indicator ind:production_quantity .
+ex:areaSeries a ot:Series ; ot:release ex:release ; ot:profile ex:profile ; ot:indicator ind:harvested_area .
+ex:yieldSeries a ot:Series ; ot:release ex:release ; ot:profile ex:profile ; ot:indicator ind:yield .
+ex:rowA a ot:SourceRecord ; ot:release ex:release ; ot:recordKey "A-2023-maize" ; ot:relation "synthetic.physical_production" .
+ex:rowB a ot:SourceRecord ; ot:release ex:release ; ot:recordKey "B-2023-maize" ; ot:relation "synthetic.physical_production" .
+ex:resultRow a ot:SourceRecord ; ot:release ex:release ; ot:recordKey "total-2023-maize" ; ot:relation "synthetic.computed_output" .
+
+ex:productionA a ot:NumericObservation ; ot:indicator ind:production_quantity ;
+    ot:place ex:areaA ; ot:period ex:year2023 ; ot:method ex:physicalHarvest ;
+    ot:commodity <urn:opentrace:entity:OT:CROP:maize> ; ot:productForm ex:dryGrain ;
+    ot:numericValue "1000"^^xsd:decimal ; ot:unit unit:t ; ot:recordKind ot:Observed ;
+    ot:series ex:productionSeries ; qb:dataSet ex:release ; ot:sourceRecord ex:rowA .
+ex:areaHarvestedA a ot:NumericObservation ; ot:indicator ind:harvested_area ;
+    ot:place ex:areaA ; ot:period ex:year2023 ; ot:method ex:physicalHarvest ;
+    ot:commodity <urn:opentrace:entity:OT:CROP:maize> ; ot:productForm ex:dryGrain ;
+    ot:numericValue "100"^^xsd:decimal ; ot:unit unit:ha ; ot:recordKind ot:Observed ;
+    ot:series ex:areaSeries ; qb:dataSet ex:release ; ot:sourceRecord ex:rowA .
+ex:productionB a ot:NumericObservation ; ot:indicator ind:production_quantity ;
+    ot:place ex:areaB ; ot:period ex:year2023 ; ot:method ex:physicalHarvest ;
+    ot:commodity <urn:opentrace:entity:OT:CROP:maize> ; ot:productForm ex:dryGrain ;
+    ot:numericValue "100"^^xsd:decimal ; ot:unit unit:t ; ot:recordKind ot:Observed ;
+    ot:series ex:productionSeries ; qb:dataSet ex:release ; ot:sourceRecord ex:rowB .
+ex:areaHarvestedB a ot:NumericObservation ; ot:indicator ind:harvested_area ;
+    ot:place ex:areaB ; ot:period ex:year2023 ; ot:method ex:physicalHarvest ;
+    ot:commodity <urn:opentrace:entity:OT:CROP:maize> ; ot:productForm ex:dryGrain ;
+    ot:numericValue "1000"^^xsd:decimal ; ot:unit unit:ha ; ot:recordKind ot:Observed ;
+    ot:series ex:areaSeries ; qb:dataSet ex:release ; ot:sourceRecord ex:rowB .
+
+# This is the combined yield of the two named synthetic areas. Membership alone
+# does not establish that those two areas cover all Kenya: the claim says subset.
+ex:subsetYield a ot:NumericObservation ; ot:indicator ind:yield ;
+    ot:place ex:syntheticSubset ; ot:period ex:year2023 ; ot:method ex:physicalHarvest ;
+    ot:commodity <urn:opentrace:entity:OT:CROP:maize> ; ot:productForm ex:dryGrain ;
+    ot:numericValue "1"^^xsd:decimal ; ot:unit unit:t_per_ha ; ot:recordKind ot:Derived ;
+    ot:series ex:yieldSeries ; qb:dataSet ex:release ; ot:sourceRecord ex:resultRow ;
+    prov:wasGeneratedBy ex:yieldComputation ;
+    prov:wasDerivedFrom ex:productionA, ex:productionB, ex:areaHarvestedA, ex:areaHarvestedB .
+ex:syntheticSubset a ot:Place ; ot:placeKind ot:Region ; skos:prefLabel "Synthetic areas A and B only"@en .
+ex:yieldComputation a ot:Computation ; ot:rule ot:YieldRule ; ot:ruleVersion "1.0.0" ;
+    prov:used ex:productionA, ex:productionB, ex:areaHarvestedA, ex:areaHarvestedB ; ot:output ex:subsetYield .
+ex:yieldClaim a ot:Claim ; ot:claimType ot:Calculated ; ot:supportedBy ex:subsetYield ;
+    skos:definition "The combined yield of synthetic areas A and B is 1 t/ha: (1000 + 100) / (100 + 1000). This is not a national statistic."@en .
+
+ex:maizeMapping a ot:MappingAssertion ;
+    ot:mappingSource ex:sourceMaize ; ot:mappingTarget <urn:opentrace:entity:OT:CROP:maize> ;
+    ot:mappingRelation ot:Exact ; ot:mappingScope ex:release ; ot:reviewStatus ot:Reviewed ;
+    ot:reviewedBy ex:fixtureAuthor ; ot:rationale "Synthetic code explicitly defined as maize; product form remains a separate dimension." .
+ex:fixtureAuthor a prov:Agent .

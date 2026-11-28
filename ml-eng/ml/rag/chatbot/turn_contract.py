@@ -127,6 +127,8 @@ class TurnContract:
     answer_lang: str = "en"
     serve_status: ServeStatus = "served"
     serve_reason: str = ""
+    # Set when a sub-national question is served at country grain because the mart lacks that grain.
+    requested_geo_grain: str = ""
     sql_plan: dict[str, Any] = field(default_factory=dict)
     plan_type: PlanType = "numeric"
     contract_sql_only: bool = False
@@ -200,6 +202,7 @@ class TurnContract:
             answer_lang=str(raw.get("answer_lang") or "en").strip() or "en",
             serve_status=serve_status,  # type: ignore[arg-type]
             serve_reason=str(raw.get("serve_reason") or "").strip(),
+            requested_geo_grain=str(raw.get("requested_geo_grain") or "").strip(),
             sql_plan=dict(sql_plan) if isinstance(sql_plan, dict) else {},
             plan_type=plan_type,  # type: ignore[arg-type]
             contract_sql_only=bool(raw.get("contract_sql_only")),

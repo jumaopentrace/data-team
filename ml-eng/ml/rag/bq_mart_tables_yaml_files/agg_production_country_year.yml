@@ -8,6 +8,11 @@ column_units:
   production_qty: t
   area_harvested: ha
   yield_recomputed: t/ha
+# Requirement measure id -> the column that stores it.
+measure_column_ids:
+  production: production_qty
+  area_harvested: area_harvested
+  yield: yield_recomputed
 entity_type: production
 columns:
 - name: agg_production_country_year_key

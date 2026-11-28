@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from datetime import date
 from typing import Any
 
@@ -74,7 +75,8 @@ def test_score_without_evidence_is_low_not_a_refusal() -> None:
         rows, [], query="where is teff grown", decomposition=None, reference_date=date(2026, 11, 25)
     )
     assert (acf.band, acf.score, len(rows)) == ("no_evidence", 0, 2)
-    assert "model knowledge" in acf.explanation
+    assert acf.explanation == "No OpenTrace evidence verifies any of the 2 statements, so its figures are unverified."
+    assert "model knowledge" not in rarr.NO_EVIDENCE_NOTE
 
 
 def test_revise_cites_evidence_and_scales_score_by_coverage(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,6 +109,30 @@ def test_revise_without_evidence_keeps_draft_and_scores_low(monkeypatch: pytest.
     assert revision.citations == []
     assert (revision.acf.band, revision.acf.score) == ("no_evidence", 0)
     assert seen == []
+
+
+def test_unbacked_attributions_are_dropped_and_cited_ones_kept() -> None:
+    answer = (
+        "According to the Malawi Meteorological Department's 2023 summary, Machinga recorded 1,480 mm. "
+        "As reported by FEWS NET, floods followed.\n"
+        "- according to a 2023 survey, yields fell (estimate).\n"
+        "According to the ministry, maize yields fell in 2024 [Source 1]."
+    )
+    assert rarr.drop_unbacked_attributions(answer) == (
+        "Machinga recorded 1,480 mm. "
+        "Floods followed.\n"
+        "- Yields fell (estimate).\n"
+        "According to the ministry, maize yields fell in 2024 [Source 1]."
+    )
+
+
+def test_revise_without_evidence_drops_named_source_claims(monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub_llm(monkeypatch, {})
+    revision = rarr.revise_with_evidence(
+        "rainfall in Machinga", "According to the 2023 rainfall summary, Machinga was wettest.", {"reranked_context": []}
+    )
+    assert revision is not None
+    assert revision.answer == "Machinga was wettest.\n\n" + rarr.NO_EVIDENCE_NOTE
 
 
 def test_default_mode_never_drafts(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -157,6 +183,21 @@ def test_rarr_mode_leaves_non_retrieval_routes_alone(monkeypatch: pytest.MonkeyP
     assert out["answer"] == "I am ADZA."
     assert "answer_mode" not in out
     assert out["rarr"]["status"] == "skipped"
+
+
+def test_rarr_mode_keeps_an_answer_with_verified_tables(monkeypatch: pytest.MonkeyPatch) -> None:
+    tables = "Food prices and production, 2015–2024\n\n| Yams [2] | t | 44,103,900 |"
+    fake = _FakeGraph({**_EVIDENCE_STATE, "answer": tables, "verified_tables": True})
+    monkeypatch.setattr(graph_mod, "_get_compiled_graph", lambda: fake)
+    seen = _stub_llm(monkeypatch, {"rarr_draft": "draft", "rarr_revise": "revised [Source 1]."})
+    out = graph_mod.run_rag("How have staple food prices and production changed in Nigeria since 2015?", answer_mode="rarr")
+    assert out["answer"] == tables
+    # The unused draft finishes in the background; let it land before the next test patches the LLM.
+    deadline = time.monotonic() + 5
+    while "rarr_draft" not in seen and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert "rarr_revise" not in seen
+    assert out["rarr"]["status"] == "skipped" and "verified data tables" in out["rarr"]["reason"]
 
 
 def test_rarr_mode_answers_clarify_route_from_draft(monkeypatch: pytest.MonkeyPatch) -> None:

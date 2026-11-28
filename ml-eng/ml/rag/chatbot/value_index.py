@@ -10,6 +10,7 @@ from typing import Any
 from ml.rag.chatbot.bq_table_schema_yaml import (
     MEASURE_NAME_COLUMNS,
     load_mart_table_schema,
+    match_product_samples,
     value_samples_for_mart_tables,
 )
 from ml.rag.chatbot.geo_iso3 import infer_country_iso3_from_query, name_to_iso3
@@ -92,6 +93,12 @@ def _yaml_enums(table_id: str, column: str) -> list[str]:
     return vals
 
 
+def has_fact_scoped_enum(table_id: str, column: str) -> bool:
+    """Whether the index holds the complete list of names this fact stores in ``column``."""
+    scoped = _load_index_file().get("fact_scoped", {}).get(f"{_bare_table(table_id)}.{column}")
+    return isinstance(scoped, list) and bool(scoped)
+
+
 def complete_enum(table_id: str, column: str) -> list[str]:
     """All labels for table.column from index (complete, no cap)."""
     bare = _bare_table(table_id)
@@ -164,9 +171,10 @@ def resolve_labels(
         iso = resolve_country(query, geography=geography)
         return [iso] if iso else []
 
+    if column == "product_name":
+        # One product resolver for every path: the names this table stores, by product name.
+        return match_product_samples(table_id, query)
     labels = complete_enum(table_id, column)
-    if column == "product_name" and scope == "fact_distinct":
-        labels = _fact_scoped_product_names(table_id, labels)
     q = _norm(query)
     if not q:
         return labels if len(labels) <= 40 else []
@@ -188,19 +196,6 @@ def resolve_labels(
     if column == "metric" and "domestic" in q and "supply" in q:
         return [m for m in labels if "domestic" in _norm(m) and "supply" in _norm(m)]
     return matched
-
-
-def _fact_scoped_product_names(table_id: str, global_labels: list[str]) -> list[str]:
-    index = _load_index_file()
-    bare = _bare_table(table_id)
-    key = f"{bare}.product_name"
-    scoped = index.get("fact_scoped", {}).get(key)
-    if isinstance(scoped, list) and scoped:
-        return [str(x) for x in scoped]
-    wheat_like = [l for l in global_labels if "wheat" in _norm(l)]
-    if wheat_like:
-        return wheat_like
-    return global_labels
 
 
 def resolve_metric(query: str, *, class_code: str = "FVC", table_id: str = "fct_food_balance") -> list[str]:

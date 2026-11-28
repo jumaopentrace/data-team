@@ -152,3 +152,10 @@ def test_verified_report_context_reserves_space_for_the_requested_study(monkeypa
     result = generate(QUESTION, [*rows, study], comparison_plan=plan, turn_contract=turn.to_dict(),
         decomposition=FACETS, task_mode="analytical", answer_lang="en", require_document_citations=True)
     assert any(citation["kind"] == "academic" for citation in result.citations)
+
+
+def test_ota_citation_label_never_repeats_the_chunk_body():
+    body = '"reference_year": 2016 } } Table 1. Dataset Overview\n{"dataset_overview": {}}'
+    item = {"source": "ota_insight", "metadata": {"metric_text": body, "insight_text": body,
+                                                  "geo_country_primary": "Nigeria"}}
+    assert _format_source_citation(item) == "[OTA Insight] OpenTrace OTA — Nigeria"
