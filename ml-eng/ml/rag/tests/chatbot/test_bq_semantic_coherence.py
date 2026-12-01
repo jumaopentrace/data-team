@@ -13,6 +13,7 @@ from ml.rag.chatbot.bq_sql_validate import (
 )
 from ml.rag.chatbot.bq_table_schema_yaml import (
     compile_measure_filters,
+    compile_table_bind_contract,
     measure_blob,
     product_blob,
 )
@@ -153,14 +154,16 @@ def test_measure_compiler_explicit_yield_question() -> None:
         "What was maize yield in Nigeria in 2022?",
         primary_measures=["yield"],
     )
-    filters = dict(
-        compile_measure_filters(
-            "fct_yield",
-            measure_blob_text=mb,
-            primary_measures=["yield"],
-        )
+    # fct_yield's metric only restates the crop, so the product filter selects maize.
+    assert compile_measure_filters("fct_yield", measure_blob_text=mb, primary_measures=["yield"]) == []
+    contract = compile_table_bind_contract(
+        "fct_yield",
+        facets={"geography": ["Nigeria"], "primary_measures": ["yield"], "entities": ["maize"],
+                "time_start": "2022-01-01", "time_end": "2022-12-31"},
+        query="What was maize yield in Nigeria in 2022?",
     )
-    assert filters.get("metric") == "production_maize_yield"
+    assert contract.product_literals == ["Maize"]
+    assert contract.measure_columns == ["yield_value"]
 
 
 def test_build_mart_point_fact_production_with_yield_entity_noise() -> None:

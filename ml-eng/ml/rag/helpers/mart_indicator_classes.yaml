@@ -185,10 +185,7 @@ classes:
       - fct_household
       - fct_humanitarian
       - fct_food_balance
-      - agg_food_security_monthly
-      - agg_food_security_country_month
     companion_facts:
-      - agg_food_security_monthly
       - dim_classification
       - dim_scenario
       - dim_geography
@@ -217,9 +214,6 @@ classes:
       - id: household_fies
         table: fct_household
         filters: fies_score; project sample not national census
-      - id: food_security_country_month
-        table: agg_food_security_country_month
-        filters: Country × measure_type × month × source
 
   PROD:
     code: PROD
@@ -295,7 +289,6 @@ classes:
       - wholesale
     primary_facts:
       - fct_prices
-      - agg_prices_country_month
     companion_facts:
       - dim_market
       - dim_market_fews
@@ -308,7 +301,6 @@ classes:
       - gold_dim_geography
       - gold_dim_source
       - gold_dim_unit
-      - agg_prices_country_month
     do_not_mix:
       - tables: [fct_prices]
         reason: "Filter price_source (fews/wfp/faostat) — do not blend without explicit caveat"
@@ -322,9 +314,6 @@ classes:
       - id: faostat_national
         table: fct_prices
         filters: "price_source='faostat'; national country×item×element grain"
-      - id: prices_country_month
-        table: agg_prices_country_month
-        filters: Country × product × month; national price rollup beside fct_prices
 
   CLIM:
     code: CLIM

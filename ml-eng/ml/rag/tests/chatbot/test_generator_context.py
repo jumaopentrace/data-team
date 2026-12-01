@@ -1411,3 +1411,19 @@ def test_citation_url_keeps_social_when_only_option() -> None:
         {"url": "https://www.linkedin.com/posts/example-maize"},
     )
     assert "linkedin.com" in (url or "")
+
+
+def test_an_ota_chunk_is_labelled_by_its_own_section() -> None:
+    from ml.rag.chatbot.graph import _ota_section_label
+
+    # Every chunk carries its record's other sections in full.
+    record = {
+        "insight_text": "Yams leads both rankings.",
+        "metric_text": "Yield 8.2 t/ha",
+        "recommendation_text": "Invest in cassava processing.",
+    }
+    assert _ota_section_label("Yams leads both rankings.", record) == "[OTA Insight]"
+    assert _ota_section_label("Invest in cassava processing.", record) == "[OTA Recommendation]"
+    assert _ota_section_label("Yield 8.2 t/ha", record) == "[OTA Metric]"
+    assert _ota_section_label("A slice of the insight", {**record, "semantic_lane": "metric_text"}) == "[OTA Metric]"
+    assert _ota_section_label("A slice of the insight", record) == "[OTA Insight]"

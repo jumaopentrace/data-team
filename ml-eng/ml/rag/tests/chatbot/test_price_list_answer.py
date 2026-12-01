@@ -113,8 +113,46 @@ def test_production_comparison_names_the_faster_country_per_staple() -> None:
     assert production_growth_leader(sources) == "Ghana"
     assert production_comparison(sources) == (
         "Production grew faster in Ghana for 2 of 2 staples: "
-        "Maize (corn) (Ghana +124% vs Nigeria +17%); Rice (Ghana +168% vs Nigeria +21%)."
+        "Maize (corn), 2015–2024 (Ghana +124% vs Nigeria +17%); Rice, 2015–2024 (Ghana +168% vs Nigeria +21%)."
     )
+
+
+def test_countries_are_compared_over_the_same_years() -> None:
+    # Ghana's series starts in 2020; Nigeria's longer 2015 baseline must not enter the comparison.
+    sources = []
+    for country, values in (("Nigeria", {2015: 100, 2020: 200, 2024: 220}), ("Ghana", {2020: 100, 2024: 150})):
+        for year, value in values.items():
+            source_id, item = _production(len(sources) + 10, "Rice", year, value)
+            item["metadata"]["raw_row"]["country_name"] = country
+            sources.append((source_id, item))
+    assert production_comparison(sources) == (
+        "Production grew faster in Ghana for 1 of 1 staples: Rice, 2020–2024 (Ghana +50% vs Nigeria +10%)."
+    )
+
+
+def test_countries_without_a_shared_window_name_no_leader() -> None:
+    sources = []
+    for country, values in (("Nigeria", {2015: 100, 2018: 120}), ("Ghana", {2020: 100, 2024: 150})):
+        for year, value in values.items():
+            source_id, item = _production(len(sources) + 10, "Rice", year, value)
+            item["metadata"]["raw_row"]["country_name"] = country
+            sources.append((source_id, item))
+    assert production_growth_leader(sources) == ""
+    assert production_comparison(sources) == ""
+
+
+def test_growth_is_compared_within_one_source() -> None:
+    sources = []
+    for country, source, values in (
+        ("Nigeria", "FAOSTAT", {2015: 100, 2024: 120}),
+        ("Ghana", "FEWS NET", {2015: 100, 2024: 300}),
+    ):
+        for year, value in values.items():
+            source_id, item = _production(len(sources) + 10, "Rice", year, value)
+            item["metadata"]["raw_row"].update(country_name=country, organisation_name=source)
+            sources.append((source_id, item))
+    # Each source covers one country, so no like-for-like comparison exists.
+    assert production_growth_leader(sources) == ""
 
 
 def test_growth_claims_that_contradict_the_tables_are_dropped() -> None:

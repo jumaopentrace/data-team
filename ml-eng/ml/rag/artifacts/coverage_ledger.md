@@ -1,6 +1,6 @@
 # Coverage ledger summary
 
-Snapshot `75d8a923ad88facb`, coverage built 2026-11-12T23:28:45.519083+00:00.
+Snapshot `eb5bc4a11fea16b7`, coverage built 2026-11-12T23:28:45.519083+00:00.
 
 | Class | Readiness | Default table | Default readiness | Serving tables |
 |---|---|---|---|---|
@@ -9,12 +9,12 @@ Snapshot `75d8a923ad88facb`, coverage built 2026-11-12T23:28:45.519083+00:00.
 | CLIM | integration_verified | fct_climate | integration_verified | 1 |
 | EL | integration_verified | fct_employment | integration_verified | 6 |
 | ENV | integration_verified | fct_emissions | integration_verified | 5 |
-| FS | integration_verified | fct_food_security | integration_verified | 6 |
+| FS | integration_verified | fct_food_security | integration_verified | 4 |
 | FVC | integration_verified | fct_food_balance | integration_verified | 9 |
 | GYI | integration_verified | fct_gender_inclusion | integration_verified | 3 |
 | HDI | integration_verified | fct_hdi | integration_verified | 3 |
 | INP | integration_verified | fct_land_inputs | integration_verified | 4 |
-| PRC | integration_verified | fct_prices | integration_verified | 2 |
+| PRC | integration_verified | fct_prices | integration_verified | 1 |
 | PROD | integration_verified | agg_production_country_year | integration_verified | 5 |
 | RES | integration_verified | fct_investment | integration_verified | 4 |
 | SOIL | integration_verified | fct_soil_health | integration_verified | 4 |
@@ -26,7 +26,9 @@ Snapshot `75d8a923ad88facb`, coverage built 2026-11-12T23:28:45.519083+00:00.
 
 ## Unsupported mart objects
 
-- none
+- `agg_food_security_country_month`: no indicator class lists or labels this table
+- `agg_food_security_monthly`: no indicator class lists or labels this table
+- `agg_prices_country_month`: no indicator class lists or labels this table
 
 ## Contract disagreements
 

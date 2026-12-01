@@ -8,8 +8,8 @@ from ml.rag.chatbot.agri_entities import CROP_ENTITY_RE
 from ml.rag.chatbot.agri_measure_ontology import MEASURES, explicit_measure_ids
 from ml.rag.chatbot.bq_table_schema_yaml import fold_accents
 from ml.rag.chatbot.evidence_kinds import is_document_item
-from ml.rag.chatbot.geo_iso3 import name_to_iso3
-from ml.rag.chatbot.turn_contract import TurnContract
+from ml.rag.chatbot.geo_iso3 import countries_named_in_text, name_to_iso3
+from ml.rag.chatbot.turn_contract import FactRequirement, TurnContract
 
 _GENERIC_TERMS = frozenset(
     "about after also and assessments before between both change changed cite compare could describe "
@@ -20,12 +20,33 @@ _GENERIC_TERMS = frozenset(
     "avec comment dans demande effet entre explique impact influence lien pour rapport quels selon".split()
 )
 _YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
-_FIGURE = r"\b\d+(?:[.,]\d+)?\s*"
-_FIGURE_UNITS = {
-    "production": re.compile(r"\b\d[\d, .]*\s*(?:(?:million|thousand)\s+)?(?:tonnes?|tons?|kg|t)\b(?!\s*(?:/|per\s+hectare))", re.I),
-    "employment_share": re.compile(_FIGURE + r"(?:%|per\s+cent\b|percent\b)", re.I),
-    "yield": re.compile(
-        _FIGURE + r"(?:(?:t|kg)\s*/\s*ha\b|(?:tonnes?|tons?|kilograms?)\s+per\s+hectare\b)", re.I,
+_NUM = r"\b\d[\d,]*(?:\.\d+)?"
+_SCALE = r"(?:\s*(?:million|billion|thousand|bn|m)\b)?"
+_CURRENCY = r"(?:US\$|USD|\$|€|EUR|KES|KSh|Ksh|NGN|₦|ETB|Birr|UGX|USh|TZS|TSh|GHS|GH₵|XOF|F?CFA|ZAR|RWF|MWK|ZMW)"
+_MONEY = rf"(?:{_CURRENCY}\s*{_NUM}{_SCALE}|{_NUM}{_SCALE}\s*(?:USD|US\s+dollars|dollars))"
+# Each unit a measure can declare (MeasureSpec.figure_units) and how a document writes a figure in it.
+UNIT_FIGURES: dict[str, re.Pattern[str]] = {
+    "mass": re.compile(
+        _NUM + r"\s*(?:(?:million|thousand)\s+)?(?:tonnes?|tons?|kg|t)\b(?!\s*(?:/|per\s+hectare))", re.I,
+    ),
+    "t_per_ha": re.compile(
+        _NUM + r"\s*(?:(?:t|kg)\s*/\s*ha\b|(?:tonnes?|tons?|kilograms?)\s+per\s+hectare\b)", re.I,
+    ),
+    "kg_per_ha": re.compile(_NUM + r"\s*(?:kg|kilograms?)(?:\s+of\s+[\w-]+)?\s*(?:/\s*ha\b|per\s+hectare\b)", re.I),
+    "ha": re.compile(_NUM + _SCALE + r"\s*(?:hectares?|ha)\b(?!\s*/)", re.I),
+    "km2": re.compile(_NUM + _SCALE + r"\s*(?:km2|km²|square\s+kilomet(?:re|er)s?)", re.I),
+    "percent": re.compile(_NUM + r"\s*(?:%|per\s+cent\b|percent\b)", re.I),
+    "celsius": re.compile(_NUM + r"\s*(?:°\s*C\b|degrees?\s+(?:Celsius|C)\b)", re.I),
+    "mm": re.compile(_NUM + r"\s*(?:mm|millimet(?:re|er)s?)\b", re.I),
+    "usd": re.compile(_MONEY, re.I),
+    "usd_per_worker": re.compile(_MONEY + r"[^.]{0,30}?\bper\s+(?:worker|person\s+employed|employee)\b", re.I),
+    "price": re.compile(_MONEY + r"\s*(?:/|per\b)\s*(?:\d+[\s-]*)?[a-z]", re.I),
+    "people": re.compile(_NUM + _SCALE + r"\s*(?:people|persons|individuals)\b", re.I),
+    "head": re.compile(
+        _NUM + _SCALE + r"\s*(?:head|cattle|cows|goats|sheep|camels|pigs|chickens|poultry|birds|animals)\b", re.I,
+    ),
+    "t_co2e": re.compile(
+        _NUM + _SCALE + r"\s*(?:Gt|Mt|kt|t|tonnes?|tons?|megatonnes?)\s*(?:of\s+)?CO(?:2|₂)(?:e|-?eq\w*)?", re.I,
     ),
 }
 _EXPLANATION = re.compile(r"\b(?:explain|effects?|impacts?|relationship|influence|effets?|lien)\b", re.I)
@@ -93,10 +114,6 @@ def requirement_document_candidates(
         ):
             continue
         years = {int(year) for year in _YEAR.findall(content)}
-        overlaps = any(
-            period.start.year <= year <= period.end.year
-            for period in windows for year in years
-        )
         publication = str(meta.get("publication_year") or meta.get("report_year") or "")[:4]
         published_in_window = publication.isdigit() and first_year <= int(publication) <= last_year
         if windows and years and not any(first_year <= year <= last_year for year in years) and not published_in_window:
@@ -122,23 +139,38 @@ def requirement_document_candidates(
                 else:
                     continue
             matched.append(question)
-        fact_candidates = [
-            mid for mid in sorted(indicators)
-            if overlaps and mid in _FIGURE_UNITS and _FIGURE_UNITS[mid].search(content)
-            and (mid != "production" or any(
-                "production" in explicit_measure_ids(sentence)
-                and _FIGURE_UNITS["production"].search(sentence)
-                and CROP_ENTITY_RE.search(sentence)
-                and any(period.start.year <= int(year) <= period.end.year
-                        for year in _YEAR.findall(sentence) for period in windows)
-                for sentence in re.split(r"(?<=[.!?])\s+|\n+", content)
-            ))
-        ]
+        sentences = re.split(r"(?<=[.!?])\s+|\n+", content)
+        fact_candidates = sorted({
+            fact.measure_id for fact in turn.facts
+            if any(_states_figure(sentence, fact, windows, places) for sentence in sentences)
+        })
         if matched or fact_candidates:
             meta["document_requirements"] = matched
             meta["document_fact_candidates"] = fact_candidates
             accepted.append({**item, "metadata": meta})
     return accepted
+
+
+def _states_figure(
+    sentence: str, fact: FactRequirement, windows: list[Any], places: set[str],
+) -> bool:
+    """One sentence names the measure with a figure in its unit, for the asked product, place and period."""
+    spec = MEASURES.get(fact.measure_id)
+    if spec is None or not spec.figure_units or fact.measure_id not in explicit_measure_ids(sentence):
+        return False
+    if not any(UNIT_FIGURES[unit].search(sentence) for unit in spec.figure_units):
+        return False
+    periods = fact.time_spec.windows or windows
+    if not any(period.start.year <= int(year) <= period.end.year
+               for year in _YEAR.findall(sentence) for period in periods):
+        return False
+    if fact.entities and not any(
+        re.search(rf"\b{re.escape(entity)}", sentence, re.I) for entity in fact.entities
+    ):
+        return False
+    asked = {code for geo in fact.geo if (code := name_to_iso3(geo))} or places
+    named = {code for name in countries_named_in_text(sentence) if (code := name_to_iso3(name))}
+    return not (asked and named and not named & asked)
 
 
 def document_requirement_coverage(

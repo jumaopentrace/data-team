@@ -45,6 +45,9 @@ class MeasureSpec:
     companions: tuple[str, ...] = ()
     notes: str = ""
     indicator_classes: tuple[str, ...] = ()
+    # Units a document figure for this measure is written in (document_evidence.UNIT_FIGURES).
+    # Mirrors the permitted units in docs/reasoning-ontology/vocabulary.ttl; empty for panels.
+    figure_units: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -58,6 +61,7 @@ class MeasureHit:
 MEASURES: dict[str, MeasureSpec] = {
     "labour_productivity": MeasureSpec(
         id="labour_productivity",
+        figure_units=('usd_per_worker',),
         aliases=("agricultural productivity", "agriculture productivity", "labour productivity",
                  "labor productivity", "value added per worker", "output per worker", "productivity"),
         corpus_domains=("Agricultural Economics", "Agricultural Production & Yield"),
@@ -68,6 +72,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "production": MeasureSpec(
         id="production",
+        figure_units=('mass',),
         aliases=(
             "production",
             "output",
@@ -92,6 +97,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "yield": MeasureSpec(
         id="yield",
+        figure_units=('t_per_ha',),
         aliases=(
             "yield",
             "yields",
@@ -111,6 +117,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "area_harvested": MeasureSpec(
         id="area_harvested",
+        figure_units=('ha',),
         aliases=(
             "area harvested",
             "harvested area",
@@ -130,6 +137,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "trade": MeasureSpec(
         id="trade",
+        figure_units=('mass', 'usd'),
         aliases=(
             "export",
             "exports",
@@ -173,6 +181,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "protected_area": MeasureSpec(
         id="protected_area",
+        figure_units=('percent', 'km2', 'ha'),
         aliases=(
             "protected area",
             "protected areas",
@@ -193,6 +202,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "market_price": MeasureSpec(
         id="market_price",
+        figure_units=('price',),
         aliases=(
             "price",
             "prices",
@@ -215,10 +225,7 @@ MEASURES: dict[str, MeasureSpec] = {
             "Agricultural Market Access & Infrastructure",
         ),
         bq_index_domains=("prices", "fvc"),
-        candidate_tables=(
-            "fct_prices",
-            "agg_prices_country_month",
-        ),
+        candidate_tables=("fct_prices",),
         filter_hints="filter price_source (fews/wfp/faostat) and price_type; country_iso3; month 1-12",
         crop_required=True,
         default_task_mode="fact_lookup",
@@ -227,6 +234,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "food_security_ipc": MeasureSpec(
         id="food_security_ipc",
+        figure_units=('people',),
         aliases=(
             "ipc",
             "food insecurity",
@@ -243,7 +251,6 @@ MEASURES: dict[str, MeasureSpec] = {
         bq_index_domains=("food_security", "fews"),
         candidate_tables=(
             "fct_food_security",
-            "agg_food_security_monthly",
             "fct_humanitarian",
         ),
         filter_hints="measure_type population vs classification — never union; IPC/FEWS spine",
@@ -255,6 +262,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "climate": MeasureSpec(
         id="climate",
+        figure_units=('mm', 'celsius'),
         aliases=(
             "rainfall",
             "rainy season",
@@ -320,6 +328,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "employment_share": MeasureSpec(
         id="employment_share",
+        figure_units=('percent',),
         aliases=(
             "employment",
             "employment share",
@@ -355,6 +364,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "gdp": MeasureSpec(
         id="gdp",
+        figure_units=('usd',),
         aliases=("gdp", "gross domestic product", "economy size"),
         corpus_domains=("Agricultural Economics",),
         bq_index_domains=("socio_economic",),
@@ -367,6 +377,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "rainfall": MeasureSpec(
         id="rainfall",
+        figure_units=('mm',),
         aliases=(
             "rainfall",
             "rain",
@@ -386,6 +397,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "investment": MeasureSpec(
         id="investment",
+        figure_units=('usd',),
         aliases=(
             "asti",
             "r&d spend",
@@ -456,6 +468,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "land_inputs": MeasureSpec(
         id="land_inputs",
+        figure_units=('kg_per_ha', 'ha'),
         aliases=(
             "fertilizer",
             "pesticide",
@@ -478,6 +491,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "emissions": MeasureSpec(
         id="emissions",
+        figure_units=('t_co2e',),
         aliases=(
             "emissions",
             "ghg",
@@ -495,6 +509,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "livestock": MeasureSpec(
         id="livestock",
+        figure_units=('head',),
         aliases=(
             "livestock",
             "dairy",
@@ -524,6 +539,7 @@ MEASURES: dict[str, MeasureSpec] = {
     ),
     "disease_prevalence": MeasureSpec(
         id="disease_prevalence",
+        figure_units=('percent',),
         aliases=(
             "disease prevalence",
             "prevalence",

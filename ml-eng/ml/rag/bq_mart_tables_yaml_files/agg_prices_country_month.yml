@@ -1,5 +1,9 @@
 table_name: opentrace-prod-5ga4.mart_dev.agg_prices_country_month
-description: Country-month average market prices.
+description: >-
+  Country-month average of fct_prices.value. Not served: the average is taken across
+  units and currencies (it does not group by unit_key or currency), and market_count counts
+  rows rather than markets, so no row states a basket, unit or currency. National prices are
+  computed from fct_prices grouped by unit and currency instead.
 source:
   layer: mart_dev
 profiled_at: '2026-09-05T16:30:41.711672+00:00'
@@ -237,24 +241,3 @@ loaded_at_value_stats:
   is_truncated: false
   min_value: '2026-08-27 22:10:12.556038+00'
   max_value: '2026-08-27 22:10:12.556038+00'
-sql_generation_hints:
-- Filter price_source first when comparing FEWS/WFP/FAOSTAT
-- LEFT JOIN dim_geography / dim_product on spine keys
-filtering_guidance:
-- Prefer for country-month price rollups over market-level fct_prices
-- Do not blend price_source rows in one SUM/AVG
-- Filter country_iso3 + year/month; JOIN dim_product for crop labels
-semantic_role:
-  primary_domain: prices
-  supports:
-  - prices
-  - market_price
-  - PRC
-bind_spine:
-  geography_key: dim_geography.country_iso3
-  product_key: dim_product.product_name
-  source_key: dim_source.organisation_name
-indicator_classes:
-- PRC
-business_questions_supported:
-- What is the national monthly price for a crop?

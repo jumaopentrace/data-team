@@ -1,5 +1,9 @@
 table_name: opentrace-prod-5ga4.mart_dev.agg_food_security_country_month
-description: Country-month population-in-phase aggregates.
+description: >-
+  Country-month sum of FEWS NET population rows. Not served: its dbt model does not group by
+  scenario_name, so value_sum adds Current Situation, Most Likely and Peak Needs together in
+  most country-months, and the pct_phase averages are unweighted across areas. IPC figures come
+  from fct_food_security, summed within one scenario.
 source:
   layer: mart_dev
 profiled_at: '2026-09-05T16:30:41.711672+00:00'
@@ -169,20 +173,3 @@ loaded_at_value_stats:
   is_truncated: false
   min_value: '2026-08-24 21:59:25.364122+00'
   max_value: '2026-08-24 21:59:25.364122+00'
-sql_generation_hints:
-- 'Join keys: geography_key, source_key, date_key'
-- LEFT JOIN dim_geography on geography_key for country names
-filtering_guidance:
-- FS companion to agg_food_security_monthly — country-month IPC rollups
-- Filter measure_type; do not blend population vs classification
-semantic_role:
-  primary_domain: food_security
-  supports:
-  - food_security
-  - ipc
-  - FS
-bind_spine:
-  geography_key: dim_geography.country_iso3
-  source_key: dim_source.organisation_name
-indicator_classes:
-- FS

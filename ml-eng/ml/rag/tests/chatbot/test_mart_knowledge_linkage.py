@@ -167,10 +167,8 @@ def _join_tables(table_id: str) -> set[str]:
         ("fct_soil_health", {"dim_soil_property"}),
         ("fct_market_access", {"dim_market"}),
         ("fct_researchers", {"dim_organisation", "dim_person", "dim_unit"}),
-        ("agg_food_security_monthly", {"dim_classification", "dim_scenario"}),
         ("agg_production_country_season", {"dim_season", "dim_product"}),
         ("agg_emissions_country_year", {"dim_item", "dim_element"}),
-        ("agg_prices_country_month", {"dim_product"}),
     ],
 )
 def test_fk_dim_joins_documented(table_id: str, expected_dims: set[str]) -> None:

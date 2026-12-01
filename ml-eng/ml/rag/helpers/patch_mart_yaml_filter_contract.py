@@ -4,7 +4,7 @@
 Run from repo root (no BigQuery required):
   python ml-eng/ml/rag/helpers/patch_mart_yaml_filter_contract.py
 
-Removes measure/hash numeric value_samples; backfills human labels from dim YAMLs.
+Removes measure/hash numeric value_samples.
 """
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ import yaml
 
 from ml.rag.mart_yaml_contract import (
     YAML_DIR,
-    backfill_from_dim,
     column_names,
     ensure_bind_contract_fields,
     should_keep_value_samples,
@@ -51,16 +50,6 @@ def patch_table_yaml(table_id: str, payload: dict[str, Any]) -> dict[str, Any]:
 
     for key in keys_to_drop:
         out.pop(key, None)
-
-    for col in col_names:
-        sample_key = f"{col}_value_samples"
-        if sample_key in out:
-            continue
-        if not should_keep_value_samples(col):
-            continue
-        backfill = backfill_from_dim(table_id, col)
-        if backfill:
-            out[sample_key] = backfill[:50]
 
     return out
 

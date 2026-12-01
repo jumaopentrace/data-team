@@ -68,7 +68,7 @@ _RECENCY_RE = re.compile(
     re.IGNORECASE,
 )
 _PHASE3_POP_RE = re.compile(
-    r"\b(phase\s*3\+|phase\s*3\s*or\s*higher|population_3\+|ipc\s*3\+)\b",
+    r"(phase\s*3\+|phase\s*3\s*(?:or|and)\s*(?:higher|worse|above)|population_3\+|ipc\s*3\+)",
     re.IGNORECASE,
 )
 _SEASON_CLIMATE_RE = re.compile(
@@ -88,8 +88,8 @@ _MART_POINT_FACT_PRODUCTION = (
     "fct_yield",
     "agg_production_annual",
 )
-_MART_PRICE_TABLES = ("fct_prices", "agg_prices_country_month")
-_MART_FOOD_SECURITY_TABLES = ("fct_food_security", "agg_food_security_monthly")
+_MART_PRICE_TABLES = ("fct_prices",)
+_MART_FOOD_SECURITY_TABLES = ("fct_food_security",)
 _MART_RANK_TABLES = ("agg_production_annual", "fct_production", "fct_trade")
 _MART_FACT_TABLES = frozenset(
     {
@@ -667,6 +667,7 @@ def build_mart_food_security_sql(
     dataset: str,
     table_id: str,
     year: int | None = None,
+    year_end: int | None = None,
     limit: int = 20,
     countries: list[str] | None = None,
     blob: str = "",
@@ -694,24 +695,22 @@ def build_mart_food_security_sql(
         elif geo_vals:
             lits = ", ".join(_sql_literal(c) for c in geo_vals)
             clauses.append(f"{geo_col} IN ({lits})")
-    if year is not None:
+    if year is not None and year_end is not None and int(year_end) > int(year):
+        clauses.append(f"{ycol} BETWEEN {int(year)} AND {int(year_end)}")
+    elif year is not None:
         clauses.append(f"{ycol} = {int(year)}")
-    elif _RECENCY_RE.search(blob_l):
-        clauses.append(
-            f"as_of_date = (SELECT MAX(as_of_date) FROM {fqn} "
-            f"WHERE measure_type = {_sql_literal('population')})"
-        )
-    else:
-        clauses.append(
-            f"{ycol} = (SELECT MAX({ycol}) FROM {fqn} "
-            f"WHERE measure_type = {_sql_literal('population')})"
-        )
     where = " AND ".join(clauses) if clauses else "1=1"
+    # Each row names its scenario and measure: scenarios are separate series and
+    # classification values are IPC phase codes, not quantities. Each country and
+    # scenario keeps only its latest analysis in the asked period; the current
+    # situation comes before projections.
+    current = _sql_literal("Current Situation")
     return (
-        f"SELECT {geo_col}, {ycol}, {metric} "
+        f"SELECT {geo_col}, {ycol}, month, as_of_date, scenario_name, measure_type, metric, {metric} "
         f"FROM {fqn} "
         f"WHERE {where} "
-        f"ORDER BY {metric} DESC "
+        f"QUALIFY as_of_date = MAX(as_of_date) OVER (PARTITION BY {geo_col}, scenario_name) "
+        f"ORDER BY scenario_name = {current} DESC, {geo_col}, scenario_name, {metric} DESC "
         f"LIMIT {lim}"
     )
 
@@ -818,20 +817,14 @@ def try_sql_template(
         selected_tables=selected_tables,
         entities=entities,
     ):
-        table_id = _pick_table(tables, _MART_FOOD_SECURITY_TABLES) or "fct_food_security"
-        if _has_recency_anchor(
-            query=query or "",
-            time_start=time_start,
-            time_end=time_end,
-            entities=entities,
-        ):
-            table_id = _pick_table(tables, ("agg_food_security_monthly", "fct_food_security")) or table_id
+        table_id = "fct_food_security"
         return {
             "sql": build_mart_food_security_sql(
                 project_id=project_id,
                 dataset=dataset,
                 table_id=table_id,
                 year=year,
+                year_end=int(m.group(0)) if (m := _YEAR_RE.search(str(time_end or ""))) else None,
                 limit=1 if task_mode in ("fact_lookup", "data_export_only") else limit,
                 countries=countries or None,
                 blob=blob,

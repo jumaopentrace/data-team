@@ -351,12 +351,14 @@ def _contract_for(query: str) -> TurnContract:
 def test_subnational_question_without_subnational_data_is_served_nationally() -> None:
     from ml.rag.chatbot.output_format import grain_window_line
 
-    contract = _contract_for("Which counties in Kenya produce the most maize?")
+    # Trade is national only. Production has FEWS NET districts and is served at district grain.
+    contract = _contract_for("Which counties in Kenya export the most maize?")
     assert (contract.geo_grain, contract.serve_status, contract.requested_geo_grain) == (
         "country", "served", "admin2"
     )
     assert "district breakdown is not available" in grain_window_line(contract)
     assert TurnContract.from_dict(contract.to_dict()).requested_geo_grain == "admin2"
+    assert _contract_for("Which counties in Kenya produce the most maize?").geo_grain == "admin2"
 
 
 def test_subnational_rainfall_says_grain_is_unsupported() -> None:

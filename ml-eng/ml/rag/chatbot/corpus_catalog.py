@@ -80,6 +80,8 @@ CORPUS_CATALOG: dict[str, CorpusSpec] = {
 }
 
 ALL_CORPUS_KEYS: tuple[str, ...] = tuple(CORPUS_CATALOG.keys())
+# Where practice guidance lives: training guides, agronomy research, institutional manuals.
+GUIDANCE_CORPORA: tuple[str, ...] = ("formation", "academic_papers", "public_reports")
 
 
 def formation_doc_kinds(query: str) -> list[str]:

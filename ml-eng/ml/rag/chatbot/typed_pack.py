@@ -162,8 +162,13 @@ def typed_context_pack(
     documents = [it for it in usable if is_document_item(it)]
     other = [it for it in usable if it not in rows and it not in documents]
 
+    # A large result's coverage summary describes all its rows, so row filters and the
+    # top-k never remove it: without it a partial view reads as missing data.
+    coverage = [row for row in rows if item_meta(row).get("bq_enrichment") == "result_coverage"]
+    rows = [row for row in rows if row not in coverage]
     shaped_rows = _shape_rows(rows, contract)
     dropped["row_shape"] += len(rows) - len(shaped_rows)
+    shaped_rows = [*coverage, *shaped_rows]
     if any(item_meta(row).get("price_report") or item_meta(row).get("requirement_id") for row in shaped_rows):
         # SQL result limits bound structured evidence. A passage top-k must not
         # silently discard the observations needed for a requested operation.

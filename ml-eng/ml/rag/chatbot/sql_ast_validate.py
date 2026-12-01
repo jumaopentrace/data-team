@@ -152,4 +152,111 @@ def unknown_columns(
     return out
 
 
-__all__ = ["TableRef", "parse_select", "physical_tables", "unknown_columns"]
+def combined_ratios(root: exp.Expression, ratio_names: set[str]) -> list[str]:
+    """Ratio columns summed or averaged directly, which mixes rows with different denominators."""
+    out: list[str] = []
+    for agg in root.find_all(exp.Sum, exp.Avg):
+        for column in agg.find_all(exp.Column):
+            name = column.name.lower()
+            if name in ratio_names and name not in out:
+                out.append(name)
+    return out
+
+
+def _is_zero(node: exp.Expression) -> bool:
+    if isinstance(node, exp.Neg):
+        node = node.this
+    if not isinstance(node, exp.Literal) or node.is_string:
+        return False
+    try:
+        return float(node.this) == 0
+    except ValueError:
+        return False
+
+
+def zero_filled(root: exp.Expression, measure_names: set[str]) -> list[str]:
+    """Measure columns whose missing values COALESCE/IFNULL turns into zero."""
+    out: list[str] = []
+    for node in root.find_all(exp.Coalesce):
+        if not any(_is_zero(fallback) for fallback in node.expressions):
+            continue
+        for column in node.this.find_all(exp.Column):
+            name = column.name.lower()
+            if name in measure_names and name not in out:
+                out.append(name)
+    return out
+
+
+def _filters_one_source(root: exp.Expression, source_names: set[str]) -> bool:
+    for eq in root.find_all(exp.EQ):
+        sides = (eq.this, eq.expression)
+        if any(isinstance(side, exp.Column) and side.name.lower() in source_names for side in sides) and any(
+            isinstance(side, exp.Literal) for side in sides
+        ):
+            return True
+    return False
+
+
+def _filters_value(root: exp.Expression, column: str, value: str) -> bool:
+    for eq in root.find_all(exp.EQ):
+        sides = (eq.this, eq.expression)
+        named = any(isinstance(side, exp.Column) and side.name.lower() == column for side in sides)
+        if named and any(isinstance(side, exp.Literal) and side.is_string and side.this == value for side in sides):
+            return True
+    return False
+
+
+def unconditioned_aggregates(root: exp.Expression, conditions: dict[str, tuple[str, str]]) -> list[str]:
+    """Measures summed or averaged without the filter that makes their rows quantities, not codes."""
+    out: list[str] = []
+    for agg in root.find_all(exp.Sum, exp.Avg):
+        for column in agg.find_all(exp.Column):
+            name = column.name.lower()
+            if name in conditions and name not in out and not _filters_value(root, *conditions[name]):
+                out.append(name)
+    return out
+
+
+def _key_names(keys: list[exp.Expression], select: exp.Select | None) -> set[str]:
+    """Column and output names a GROUP BY or PARTITION BY list keys on, resolving ordinals."""
+    names: set[str] = set()
+    projections = select.expressions if select is not None else []
+    for key in keys:
+        if isinstance(key, exp.Literal) and not key.is_string and str(key.this).isdigit():
+            position = int(key.this) - 1
+            key = projections[position] if 0 <= position < len(projections) else key
+        names.add(key.alias_or_name.lower())
+        names |= {column.name.lower() for column in key.find_all(exp.Column)}
+    return names
+
+
+def cross_source_sums(root: exp.Expression, additive_names: set[str], source_names: set[str]) -> list[str]:
+    """Additive measures summed without grouping or partitioning by source, or filtering to one."""
+    if _filters_one_source(root, source_names):
+        return []
+    out: list[str] = []
+    for agg in root.find_all(exp.Sum):
+        measured = [c.name.lower() for c in agg.find_all(exp.Column) if c.name.lower() in additive_names]
+        if not measured:
+            continue
+        select = agg.find_ancestor(exp.Select)
+        if isinstance(agg.parent, exp.Window):
+            keys = list(agg.parent.args.get("partition_by") or [])
+        else:
+            group = select.args.get("group") if select is not None else None
+            keys = list(group.expressions) if group is not None else []
+        if not _key_names(keys, select) & source_names:
+            out.extend(name for name in measured if name not in out)
+    return out
+
+
+__all__ = [
+    "TableRef",
+    "combined_ratios",
+    "cross_source_sums",
+    "parse_select",
+    "physical_tables",
+    "unconditioned_aggregates",
+    "unknown_columns",
+    "zero_filled",
+]

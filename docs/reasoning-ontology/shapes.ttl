@@ -259,7 +259,7 @@ ot:MappingShape a sh:NodeShape ; sh:targetClass ot:MappingAssertion ;
 
 ot:ClaimShape a sh:NodeShape ; sh:targetClass ot:Claim ;
     sh:property [ sh:path ot:claimType ; sh:minCount 1 ; sh:maxCount 1 ;
-        sh:in ( ot:Reported ot:Calculated ot:Associated ot:Causal ot:Proposed ) ] ;
+        sh:in ( ot:Reported ot:Calculated ot:Associated ot:Causal ot:Proposed ot:Guidance ) ] ;
     sh:property [ sh:path ot:supportedBy ; sh:minCount 1 ; sh:class prov:Entity ] ;
     sh:sparql [ sh:message "A causal claim requires an identified causal method and evidence; structural conformance does not verify scientific validity." ;
         sh:select """
@@ -268,4 +268,131 @@ ot:ClaimShape a sh:NodeShape ; sh:targetClass ot:Claim ;
             $this ot:claimType ot:Causal.
             FILTER (NOT EXISTS { $this ot:causalMethod ?method }
                  || NOT EXISTS { $this ot:evidence ?evidence. ?evidence a ot:Evidence })
+          }""" ] ;
+    sh:sparql [ sh:message "A guidance claim must be supported by a sourced practice." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE {
+            $this ot:claimType ot:Guidance.
+            FILTER NOT EXISTS { $this ot:supportedBy ?practice. ?practice a ot:Practice }
+          }""" ] ;
+    sh:sparql [ sh:message "Guidance written for another agro-ecological zone must state the mismatch." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this ?practice WHERE {
+            $this ot:claimType ot:Guidance; ot:agroEcologicalZone ?zone; ot:supportedBy ?practice.
+            ?practice a ot:Practice; ot:agroEcologicalZone ?other.
+            FILTER NOT EXISTS { ?practice ot:agroEcologicalZone ?zone }
+            FILTER NOT EXISTS { $this ot:statesMismatch true }
+          }""" ] ;
+    sh:sparql [ sh:message "Conflicting recommendations from different sources must be presented as separate claims." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE {
+            $this ot:claimType ot:Guidance; ot:supportedBy ?a, ?b.
+            ?a a ot:Practice; ot:source ?sourceA; ot:practiceKind ?kind; ot:subject ?subject; ot:step ?stepA.
+            ?b a ot:Practice; ot:source ?sourceB; ot:practiceKind ?kind; ot:subject ?subject; ot:step ?stepB.
+            ?stepA ot:quantity ?qa. ?qa ot:unit ?unit; ot:basis ?basis; ot:numericValue ?va.
+            ?stepB ot:quantity ?qb. ?qb ot:unit ?unit; ot:basis ?basis; ot:numericValue ?vb.
+            FILTER (?sourceA != ?sourceB && ?va != ?vb)
+          }""" ] ;
+    sh:sparql [ sh:message "A passage supports a claim's period only through an observation period that covers it, not through its publication date." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this ?passage WHERE {
+            $this ot:period ?period; ot:supportedBy ?passage.
+            ?passage a ot:Passage.
+            ?period ot:start ?claimStart; ot:endExclusive ?claimEnd.
+            FILTER NOT EXISTS {
+              ?passage ot:observationPeriod ?observed.
+              ?observed ot:start ?start; ot:endExclusive ?end.
+              FILTER (?start <= ?claimStart && ?claimEnd <= ?end)
+            }
+          }""" ] ;
+    sh:sparql [ sh:message "A passage that only mentions a concept does not support a claim about it." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this ?passage WHERE {
+            $this ot:about ?concept; ot:supportedBy ?passage.
+            ?passage a ot:Passage.
+            FILTER NOT EXISTS { ?passage ot:statesAbout ?concept }
+          }""" ] ;
+    sh:sparql [ sh:message "A passage from another edition does not support a claim about a named edition." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this ?passage WHERE {
+            $this ot:edition ?edition; ot:supportedBy ?passage.
+            ?passage a ot:Passage.
+            FILTER NOT EXISTS { ?passage ot:document/ot:edition ?edition }
           }""" ] .
+
+# A practice is attributed to its source. Applicability is optional because a
+# missing zone, stage or season is unknown; it is never filled in.
+ot:PracticeShape a sh:NodeShape ; sh:targetClass ot:Practice ;
+    sh:property [ sh:path ot:practiceKind ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:PracticeKind ] ;
+    sh:property [ sh:path ot:subject ; sh:minCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ot:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:GuidanceSource ] ;
+    sh:property [ sh:path ot:step ; sh:minCount 1 ; sh:class ot:PracticeStep ] ;
+    sh:property [ sh:path ot:riskClass ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( ot:Unregulated ot:RegulatedPesticide ot:VeterinaryMedicine ot:OtherRegulatedInput ) ] ;
+    sh:property [ sh:path ot:caveat ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path ot:agroEcologicalZone ; sh:class ot:AgroEcologicalZone ] ;
+    sh:property [ sh:path ot:growthStage ; sh:class ot:GrowthStage ] ;
+    sh:property [ sh:path ot:season ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ot:soilCondition ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ot:rainfallRegime ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ot:farmingSystem ; sh:nodeKind sh:IRI ] ;
+    sh:sparql [ sh:message "Guidance involving a regulated input requires a label and registration caveat." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE {
+            $this ot:riskClass ?risk.
+            FILTER (?risk != ot:Unregulated)
+            FILTER NOT EXISTS { $this ot:caveat ?caveat }
+          }""" ] ;
+    sh:sparql [ sh:message "Step order must be unique within a practice." ;
+        sh:select """
+          PREFIX ot: <urn:opentrace:reasoning:>
+          SELECT $this WHERE {
+            $this ot:step ?a, ?b. ?a ot:stepOrder ?order. ?b ot:stepOrder ?order.
+            FILTER (?a != ?b)
+          }""" ] .
+
+ot:PracticeStepShape a sh:NodeShape ; sh:targetClass ot:PracticeStep ;
+    sh:property [ sh:path ot:stepOrder ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:positiveInteger ] ;
+    sh:property [ sh:path ot:instruction ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path ot:quantity ; sh:class ot:Quantity ] .
+
+ot:QuantityShape a sh:NodeShape ; sh:targetClass ot:Quantity ;
+    sh:property [ sh:path ot:numericValue ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:decimal ] ;
+    sh:property [ sh:path ot:unit ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Unit ;
+        sh:message "A dose needs a unit." ] ;
+    sh:property [ sh:path ot:basis ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ;
+        sh:message "A dose needs a basis, such as per hectare or per plant." ] .
+
+ot:GuidanceSourceShape a sh:NodeShape ; sh:targetClass ot:GuidanceSource ;
+    sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ] ;
+    sh:property [ sh:path ot:publisher ; sh:minCount 1 ; sh:maxCount 1 ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ot:issued ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:gYear ] ;
+    sh:property [ sh:path ot:edition ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path ot:reviewStatus ; sh:minCount 1 ; sh:maxCount 1 ; sh:in ( ot:Draft ot:Reviewed ot:Deprecated ) ] .
+
+# A passage is evidence from one document. Observation period and place scope
+# are optional: when a passage does not state them they are unknown, and the
+# claim rules above then give it no support for a period.
+ot:PassageShape a sh:NodeShape ; sh:targetClass ot:Passage ;
+    sh:property [ sh:path ot:document ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Document ] ;
+    sh:property [ sh:path ot:text ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    sh:property [ sh:path ot:observationPeriod ; sh:class ot:Period ] ;
+    sh:property [ sh:path ot:placeScope ; sh:class ot:Place ] ;
+    sh:property [ sh:path ot:mentions ; sh:nodeKind sh:IRI ] ;
+    sh:property [ sh:path ot:statesAbout ; sh:nodeKind sh:IRI ] .
+
+ot:DocumentShape a sh:NodeShape ; sh:targetClass ot:Document ;
+    sh:property [ sh:path skos:prefLabel ; sh:minCount 1 ] ;
+    sh:property [ sh:path ot:source ; sh:minCount 1 ; sh:maxCount 1 ; sh:class ot:Source ] ;
+    sh:property [ sh:path ot:documentKind ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:in ( ot:ReportDocument ot:NewsArticle ot:AcademicPaper ot:PolicyDocument ot:PracticeGuide ot:Textbook ) ] ;
+    sh:property [ sh:path ot:issued ; sh:minCount 1 ; sh:maxCount 1 ;
+        sh:or ( [ sh:datatype xsd:date ] [ sh:datatype xsd:gYear ] ) ] ;
+    sh:property [ sh:path ot:edition ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] .

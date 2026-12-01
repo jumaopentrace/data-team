@@ -25,8 +25,9 @@ def test_a_general_request_is_answered_by_total_and_per_crop() -> None:
     assert plan is not None and plan["sql_source"] == "engine"
     total, leaders = plan["bq_sql_queries"]
     # Aggregates (CPC F...) and livestock are outside CPC division 01.
-    assert "cpcv2 LIKE \"'01%\"" in total and "GROUP BY 1, 2, 3, 4" in total
-    assert "PARTITION BY c.product_name" in leaders and "africa_share_pct" in leaders
+    assert "cpcv2 LIKE \"'01%\"" in total and "GROUP BY country_iso3, country_name, year, source_key" in total
+    # Shares and leaders are taken within one source.
+    assert "PARTITION BY c.product_name, c.source_key" in leaders and "africa_share_pct" in leaders
 
 
 def test_a_named_crop_ranks_countries_for_that_crop() -> None:

@@ -968,6 +968,7 @@ def render_rarr_panel(result: dict[str, Any]) -> None:
                     "sources": ", ".join(str(x) for x in r.get("sources") or []),
                     "unknown sources": ", ".join(str(x) for x in r.get("unknown_sources") or []),
                     "labelled estimate": "yes" if r.get("estimate") else "",
+                    "claim type": r.get("claim_type") or "",
                     "statement": r.get("text"),
                 }
                 for i, r in enumerate(rows, start=1)

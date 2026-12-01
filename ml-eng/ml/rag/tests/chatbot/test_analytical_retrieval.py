@@ -73,8 +73,8 @@ def test_year_column_stays_an_equality() -> None:
     assert "dim_time" not in sql
 
 
-def test_monthly_food_security_planned_year_filter_uses_allowed_dimension() -> None:
-    table = "agg_food_security_monthly"
+@pytest.mark.parametrize("table", ["fct_fertilizer", "fct_land_use", "agg_production_annual"])
+def test_time_key_planned_year_filter_uses_allowed_dimension(table: str) -> None:
     where = compile_time_filter_sql(table, year=2020, project_id="p", dataset="mart_dev")
     assert "dim_time" in where
     sql = f"SELECT time_key FROM `p.mart_dev.{table}` WHERE TRUE {where}"

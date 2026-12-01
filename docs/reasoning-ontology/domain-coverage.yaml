@@ -1,0 +1,214 @@
+# What serves each of the 24 thematic domains today, and which reasoning rules apply to it.
+# Domains: vocabulary.ttl (dom:*) and the Continental OTA catalogue
+# (ml-eng/ml/rag/helpers/ota_scope_catalogue.yaml) share these codes.
+# Plan: docs/plans/reasoning-ontology-coverage.md. Test: tests/test_domain_coverage.py.
+#
+# status:
+#   served          a capability-registry measure answers the domain's core indicators from a Mart table
+#   partial         Mart tables hold some of its indicators, without a registry measure for all of them
+#   documents_only  no Mart table holds its indicators; answers come from documents and the web
+# tables:      Mart tables with a schema YAML in ml-eng/ml/rag/bq_mart_tables_yaml_files
+# mart_classes: ml-eng/ml/rag/helpers/mart_indicator_classes.yaml. The Mart's RES is the research
+#              system, not the RES domain (resilience).
+# measures:    capability-registry measures with at least one supported entry
+# corpora:     Qdrant corpus keys in ml-eng/ml/rag/chatbot/corpus_catalog.py
+#              `formation` is listed where practice guidance applies, but the collection was empty
+#              (0 points) on 30 November 2026; see plan slice C0.
+# rules:       dotted paths into reasoning-contracts.yaml
+# Row counts in gaps come from the table profiles of 5 September 2026, not a live query.
+version: 1.0.0
+checked_date: "2026-11-30"
+
+domains:
+  PROD:
+    status: served
+    mart_classes: [PROD]
+    tables: [fct_production, fct_yield, agg_production_country_year, agg_production_country_season, agg_production_annual]
+    measures: [production, yield, area_harvested]
+    corpora: [public_reports, academic_papers, formation, ota, news]
+    rules: [operations.aggregate.extensive, operations.derive_yield, dimension_rules.seasons]
+    gaps: Planting calendars, irrigated versus rainfed area, crop loss and seed type have no measure.
+  MKT:
+    status: served
+    mart_classes: [PRC, FVC]
+    tables: [fct_prices, fct_trade]
+    measures: [market_price, trade]
+    corpora: [news, public_reports, ota]
+    rules: [operations.aggregate.price, operations.compare, mapping_policy.local_measures]
+    gaps: National prices are unweighted means of the reporting markets, grouped by price type, source, unit and currency, and labelled with the market count; no weighted basket exists. agg_prices_country_month is not served because its dbt model averages across units and currencies and counts rows as markets (data-eng fix pending). Price questions get period averages, not a month-by-month series. Volatility, margins and warehouse receipts have no measure.
+  INP:
+    status: partial
+    mart_classes: [INP]
+    tables: [fct_fertilizer, fct_pesticide, fct_machinery, fct_land_inputs]
+    measures: []
+    corpora: [formation, public_reports, academic_papers, ota]
+    rules: [operations.aggregate.intensive, dimension_rules.product]
+    gaps: No registry measure. fct_fertilizer has 315 rows and fct_pesticide 165. Seed type and labour intensity have no table.
+  CLIM:
+    status: partial
+    mart_classes: [CLIM, ENV, VEG]
+    tables: [fct_climate, fct_emissions, agg_emissions_country_year, fct_vegetation, fct_air_quality]
+    measures: []
+    corpora: [public_reports, academic_papers, news, ota]
+    rules: [operations.aggregate.rainfall, investigation_patterns.drought_production_prices, dimension_rules.scenario]
+    gaps: The climate measure is registered as unsupported_grain. fct_climate mixes point weather with country emission scenarios. agg_emissions_country_year stores averages.
+  ECON:
+    status: partial
+    mart_classes: [EL]
+    tables: [fct_economics, agg_economics_country_year, fct_household, fct_employment]
+    measures: [gdp, employment_share]
+    corpora: [public_reports, academic_papers, news, ota]
+    rules: [operations.compare, dimension_rules.population]
+    gaps: Household income and gender control are an ILRI sample of about 1,200 rows, not national figures. Credit access has no table. agg_economics_country_year stores averages.
+  RES:
+    status: partial
+    mart_classes: [AH]
+    tables: [fct_insurance]
+    measures: []
+    corpora: [public_reports, academic_papers, formation, ota]
+    rules: [claim_types.associated, operations.investigate]
+    gaps: Only livestock insurance records (about 1,000 rows). Climate-smart practice adoption, crop failure, early warning and cooperative participation have no table.
+  TECH:
+    status: partial
+    mart_classes: [INP]
+    tables: [fct_machinery]
+    measures: []
+    corpora: [public_reports, academic_papers, news, ota]
+    rules: [operations.aggregate.stock]
+    gaps: fct_technology is empty. Only machinery in use, trade and stock. Mobile, digital and extension use have no table.
+  MACC:
+    status: partial
+    mart_classes: [FVC]
+    tables: [fct_market_access]
+    measures: []
+    corpora: [public_reports, academic_papers, ota]
+    rules: [operations.aggregate.incomplete_support]
+    gaps: fct_market_access holds survey rows (distance, travel time, outlet choice; about 6,700 rows), not national coverage. Roads, cold storage and aggregation centres have no table.
+  NUT:
+    status: served
+    mart_classes: [FS]
+    tables: [fct_food_security, fct_food_balance, fct_household]
+    measures: [food_security_ipc, food_balance]
+    corpora: [public_reports, news, academic_papers, ota]
+    rules: [operations.compare.ordinal_guard, operations.aggregate.ipc_population, dimension_rules.scenario]
+    gaps: The checker rejects summing or averaging IPC phase codes and adding population across scenarios. fct_food_security holds only Phase 3+ population (no constituent phases), all at FNID level. Both country-month rollups are not served (see A4 step 2). Year, year-range and "right now" questions get the latest analysis per scenario in the asked period; a range is not returned as a series. pct_phase3/4/5 are area shares with no denominator, so they cannot be combined across areas. Stunting, wasting, dietary diversity and child diet indicators have no table. FIES is only in the ILRI household sample.
+  POL:
+    status: partial
+    mart_classes: [RES]
+    tables: [fct_investment]
+    measures: []
+    corpora: [policies, public_reports, news, ota]
+    rules: [claim_types.reported, operations.investigate]
+    gaps: Only agricultural R&D spending and researchers (ASTI). Subsidy coverage, extension agents and land policy have no table. fct_research_expenditure is empty.
+  FSVC:
+    status: partial
+    mart_classes: [FVC]
+    tables: [fct_food_balance, agg_food_balance_country_year, fct_trade, fct_forestry, agg_forestry_country_year]
+    measures: [food_balance, trade]
+    corpora: [public_reports, academic_papers, ota]
+    rules: [operations.aggregate.extensive, mapping_policy.biological_identity]
+    gaps: fct_value_chain is empty. Value-chain actors, processing share and perishability have no table. agg_forestry_country_year stores averages.
+  LAND:
+    status: partial
+    mart_classes: [SOIL, ENV]
+    tables: [fct_soil_health, agg_soil_admin, fct_land_use, fct_land_inputs]
+    measures: []
+    corpora: [formation, public_reports, academic_papers, ota]
+    rules: [operations.aggregate.intensive, operations.aggregate.incomplete_support]
+    gaps: No registry measure. Soil values are points and admin averages, not national assessments. fct_land_degradation is empty. Tenure and landholding size have no table.
+  GYI:
+    status: partial
+    mart_classes: [GYI]
+    tables: [fct_gender_inclusion, fct_employment, fct_household]
+    measures: [employment_share]
+    corpora: [public_reports, academic_papers, news, ota]
+    rules: [dimension_rules.population, operations.compare]
+    gaps: Women's land ownership, youth participation and wage gaps have no measure.
+  HUM:
+    status: partial
+    mart_classes: [FS]
+    tables: [fct_humanitarian, fct_food_security]
+    measures: [food_security_ipc]
+    corpora: [news, public_reports, ota]
+    rules: [operations.aggregate.ipc_population, dimension_rules.scenario]
+    gaps: IPC population follows the NUT rules (one scenario, no phase-code arithmetic). fct_humanitarian holds only food aid received. Livelihood losses from shocks have no table.
+  INV:
+    status: documents_only
+    mart_classes: []
+    tables: []
+    measures: []
+    corpora: [public_reports, news, policies, ota]
+    rules: [claim_types.reported]
+    gaps: No table for agribusiness registration, finance access or incubators.
+  LIV:
+    status: partial
+    mart_classes: [AH, PROD]
+    tables: [fct_production, fct_animal_health, fct_insurance]
+    measures: [production]
+    corpora: [formation, public_reports, academic_papers, ota]
+    rules: [operations.aggregate.stock, dimension_rules.product]
+    gaps: FAOSTAT livestock products and stocks are in fct_production, but crop-inventory discovery excludes them. disease_prevalence is registered as unsupported_grain. fct_animal_health is about 1,000 ILRI rows.
+  FISH:
+    status: documents_only
+    mart_classes: []
+    tables: []
+    measures: []
+    corpora: [public_reports, academic_papers, formation, news, ota]
+    rules: [dimension_rules.product]
+    gaps: No fisheries or aquaculture table. fct_trade holds a few FEWS NET fish trade flows.
+  PEST:
+    status: documents_only
+    mart_classes: []
+    tables: []
+    measures: []
+    corpora: [formation, news, public_reports, academic_papers, ota]
+    rules: [operations.applicability, claim_types.reported]
+    gaps: No pest or disease incidence table. fct_pesticide and its dim_pest record pesticide use, not incidence.
+  EVT:
+    status: documents_only
+    mart_classes: []
+    tables: []
+    measures: []
+    corpora: [policies, news, public_reports, ota]
+    rules: [operations.investigate, investigation_patterns.export_restriction, claim_types.proposed]
+    gaps: No dated events table for subsidies, export bans, tariffs or price controls.
+  CONF:
+    status: documents_only
+    mart_classes: []
+    tables: []
+    measures: []
+    corpora: [news, public_reports, ota]
+    rules: [operations.investigate, claim_types.associated]
+    gaps: No conflict events or displacement table.
+  FIN:
+    status: partial
+    mart_classes: [EL, PRC]
+    tables: [fct_economics, fct_prices]
+    measures: [gdp]
+    corpora: [public_reports, news, policies, ota]
+    rules: [operations.compare, mapping_policy.local_measures]
+    gaps: Agriculture value added and GDP are in fct_economics, and food price inflation is a metric in fct_prices. Credit, interest rates and exchange rates have no table.
+  ENRG:
+    status: documents_only
+    mart_classes: []
+    tables: []
+    measures: []
+    corpora: [public_reports, news, ota]
+    rules: [claim_types.reported]
+    gaps: No rural electrification, connectivity or fuel price table. fct_climate's energy series are emission scenarios, not access.
+  DEM:
+    status: partial
+    mart_classes: [EL]
+    tables: [fct_population_dynamics, fct_employment]
+    measures: [employment_share]
+    corpora: [public_reports, academic_papers, ota]
+    rules: [dimension_rules.population, operations.aggregate.extensive]
+    gaps: fct_population_dynamics has about 4,300 rows. Farmer age, farm counts and migration have no table.
+  WATR:
+    status: partial
+    mart_classes: [ENV, CLIM]
+    tables: [fct_land_use, fct_climate]
+    measures: []
+    corpora: [formation, public_reports, academic_papers, ota]
+    rules: [operations.aggregate.rainfall, operations.aggregate.extensive]
+    gaps: Area equipped for and actually irrigated is in fct_land_use (dim_land_use), with no registry measure. The fct_climate profile samples show no precipitation metric, so rainfall coverage is unconfirmed. Groundwater, reservoirs and water user associations have no table.

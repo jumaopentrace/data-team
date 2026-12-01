@@ -32,7 +32,7 @@ from ml.rag.chatbot.price_vocab import price_sql_vocab_errors
 
 _QUESTIONS = Path(__file__).resolve().parent / "questions" / "questions.yaml"
 _REPORTS = Path(__file__).resolve().parent / "reports"
-_PRICE_TABLE_RE = re.compile(r"\b(fct_prices|agg_prices_country_month)\b")
+_PRICE_TABLE_RE = re.compile(r"\bfct_prices\b")
 
 
 def price_questions() -> list[dict[str, Any]]:

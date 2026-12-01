@@ -40,6 +40,16 @@ def registry_version() -> str:
     return str(_load_registry().get("version") or "")
 
 
+def measure_serving_tables(measure_id: str) -> frozenset[str]:
+    """Every table the registry serves ``measure_id`` from, at any grain."""
+    tables: set[str] = set()
+    for entry in _load_registry().get("entries") or []:
+        if str(entry.get("measure") or "") != measure_id or entry.get("status"):
+            continue
+        tables.update(str(entry[key]) for key in ("table", "alt_table") if entry.get(key))
+    return frozenset(tables)
+
+
 @lru_cache(maxsize=1)
 def _load_measure_corpus_policy() -> dict[str, Any]:
     if not _MEASURE_POLICY_PATH.is_file():

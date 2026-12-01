@@ -199,3 +199,73 @@ ot:applicability a owl:DatatypeProperty ; rdfs:range xsd:string .
 
 # OWL identifies relationships; SHACL checks submitted graphs. No causal
 # consequence follows merely from a skos:related edge or a hypothesis.
+
+# Procedural knowledge. A practice is a sourced procedure, not an observed fact.
+# Its applicability is what its source states: a missing zone, stage or season is
+# unknown, not universal. A dose is quoted from its source with unit and basis;
+# nothing here converts or scales it.
+ot:Practice a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:PracticeKind a owl:Class ; rdfs:subClassOf skos:Concept .
+ot:PracticeStep a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:Quantity a owl:Class .
+ot:GuidanceSource a owl:Class ; rdfs:subClassOf ot:Source .
+ot:AgroEcologicalZone a owl:Class ; rdfs:subClassOf skos:Concept .
+ot:GrowthStage a owl:Class ; rdfs:subClassOf skos:Concept .
+
+ot:Planting a ot:PracticeKind .
+ot:Spacing a ot:PracticeKind .
+ot:FertiliserApplication a ot:PracticeKind .
+ot:PestControl a ot:PracticeKind .
+ot:DiseaseControl a ot:PracticeKind .
+ot:Irrigation a ot:PracticeKind .
+ot:Harvest a ot:PracticeKind .
+ot:Storage a ot:PracticeKind .
+ot:AnimalHealth a ot:PracticeKind .
+
+ot:Unregulated a skos:Concept .
+ot:RegulatedPesticide a skos:Concept .
+ot:VeterinaryMedicine a skos:Concept .
+ot:OtherRegulatedInput a skos:Concept .
+ot:Guidance a skos:Concept .
+
+ot:practiceKind a owl:ObjectProperty ; rdfs:range ot:PracticeKind .
+ot:subject a owl:ObjectProperty .
+ot:step a owl:ObjectProperty ; rdfs:domain ot:Practice ; rdfs:range ot:PracticeStep .
+ot:stepOrder a owl:DatatypeProperty ; rdfs:range xsd:positiveInteger .
+ot:instruction a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:quantity a owl:ObjectProperty ; rdfs:range ot:Quantity .
+ot:basis a owl:ObjectProperty .
+ot:riskClass a owl:ObjectProperty .
+ot:caveat a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:publisher a owl:ObjectProperty ; rdfs:range prov:Agent .
+ot:edition a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:issued a owl:DatatypeProperty .
+ot:agroEcologicalZone a owl:ObjectProperty ; rdfs:range ot:AgroEcologicalZone .
+ot:growthStage a owl:ObjectProperty ; rdfs:range ot:GrowthStage .
+ot:soilCondition a owl:ObjectProperty .
+ot:rainfallRegime a owl:ObjectProperty .
+ot:farmingSystem a owl:ObjectProperty .
+ot:statesMismatch a owl:DatatypeProperty ; rdfs:range xsd:boolean .
+
+# Document evidence. A passage belongs to one document; the document's
+# publication date is not the period the passage observes. A passage that only
+# mentions a concept does not state anything about it.
+ot:Document a owl:Class ; rdfs:subClassOf prov:Entity .
+ot:Passage a owl:Class ; rdfs:subClassOf ot:Evidence .
+ot:DocumentKind a owl:Class ; rdfs:subClassOf skos:Concept .
+
+ot:ReportDocument a ot:DocumentKind .
+ot:NewsArticle a ot:DocumentKind .
+ot:AcademicPaper a ot:DocumentKind .
+ot:PolicyDocument a ot:DocumentKind .
+ot:PracticeGuide a ot:DocumentKind .
+ot:Textbook a ot:DocumentKind .
+
+ot:document a owl:ObjectProperty ; rdfs:domain ot:Passage ; rdfs:range ot:Document .
+ot:documentKind a owl:ObjectProperty ; rdfs:range ot:DocumentKind .
+ot:observationPeriod a owl:ObjectProperty ; rdfs:range ot:Period .
+ot:placeScope a owl:ObjectProperty ; rdfs:range ot:Place .
+ot:text a owl:DatatypeProperty ; rdfs:range xsd:string .
+ot:mentions a owl:ObjectProperty .
+ot:statesAbout a owl:ObjectProperty .
+ot:about a owl:ObjectProperty .

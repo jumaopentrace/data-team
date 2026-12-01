@@ -60,6 +60,7 @@ operations:
       - An explicit reviewed restriction can establish inapplicability.
       - A missing crop-country production link establishes unknown, not impossible.
       - Missing applicability metadata does not establish universal applicability.
+      - Guidance written for another agro-ecological zone, season or growth stage is presented with the mismatch stated.
   lookup:
     requires: [reviewed_exact_mappings, complete_question_scope, conforming_observations]
     returns: Values with original and normalized units, source, release, period and dimensions.
@@ -112,11 +113,12 @@ operations:
     forbidden: Inferring a measured outcome or fixed time lag from a related-concept edge alone.
 
 claim_types:
-  reported: Directly stated in cited evidence; retain the source's qualification.
+  reported: Directly stated in cited evidence; retain the source's qualification. A passage supports a period only through the period it observes, never its publication date; a passage that only mentions a concept does not support a claim about it; a claim about a named edition is supported only by that edition.
   calculated: Deterministic result with reproducible inputs and rule version.
   associated: Context-specific observed association; no causal interpretation is implied.
   causal: Requires an identified causal design, applicability conditions, evidence and scientific review.
   proposed: A hypothesis or recommendation; do not present as an observed or calculated fact.
+  guidance: A recommendation attributed to its published source, with the applicability that source states. Doses keep the source's number, unit and basis; guidance from another zone states the mismatch; conflicting sources are presented separately; regulated inputs carry a label and registration caveat.
 
 investigation_patterns:
   drought_production_prices:

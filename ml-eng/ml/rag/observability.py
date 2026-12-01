@@ -919,6 +919,16 @@ def observed_span(
         yield span
 
 
+def set_span_output(span: Any | None, output: dict[str, Any]) -> None:
+    """Record a step's result on a span from ``observed_span``; fail-open when tracing is off."""
+    if span is None:
+        return
+    try:
+        span.update(output=output)
+    except Exception:
+        pass
+
+
 def run_with_tracing_context(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Callable[[], Any]:
     """
     Capture OTEL + contextvar state from the calling thread.

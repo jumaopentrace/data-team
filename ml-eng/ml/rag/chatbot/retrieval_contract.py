@@ -117,7 +117,6 @@ _COUNTRY_ROLLUP = {
     "fct_emissions": "agg_emissions_country_year",
     "fct_forestry": "agg_forestry_country_year",
     "fct_food_balance": "agg_food_balance_country_year",
-    "fct_food_security": "agg_food_security_country_month",
 }
 
 
@@ -161,10 +160,6 @@ def choose_agg_vs_fact(
         return "agg_production_country_season"
     if table_id == "fct_production" and national and annual:
         return "agg_production_country_year"
-    if table_id == "fct_food_security" and national and "month" in q:
-        return "agg_food_security_monthly"
-    if table_id == "fct_prices" and national and "market" not in q:
-        return "agg_prices_country_month"
     if national:
         return _COUNTRY_ROLLUP.get(table_id, table_id)
     return table_id

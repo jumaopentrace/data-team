@@ -1,6 +1,6 @@
 # OpenTrace reasoning ontology, reference edition 1.0
 
-This package defines the meaning of agricultural and food-system evidence and the conditions under which an intelligence system may use it. It combines a formal RDF/OWL vocabulary, executable SHACL constraints, explicit calculation contracts and a tested production/yield example. It is a reference package, independent of the current RAG runtime.
+This package defines the meaning of agricultural and food-system evidence and the conditions under which an intelligence system may use it. It combines a formal RDF/OWL vocabulary, executable SHACL constraints, explicit calculation contracts and a tested production/yield example. It is a reference package: the RAG runtime does not load it. The runtime enforces its contracts in its own modules, as decided in `docs/adr/0010-pipeline-enforces-the-reasoning-contracts.md`.
 
 The model is open to new concepts. Its serving contract is strict: unfamiliar or invalid source records are preserved in Raw, but their presence does not license calculation, comparison or causal claims. Validation does not modify the vocabulary to make a record pass.
 
@@ -8,12 +8,18 @@ The model is open to new concepts. Its serving contract is strict: unfamiliar or
 
 - `ontology.ttl`: classes, typed relationships, stable identifiers and statistical dimensions.
 - `vocabulary.ttl`: all 24 proposed thematic domains; 12 explicit indicator definitions, including three reviewed reference definitions and nine draft definitions; units and one versioned calculation rule.
-- `shapes.ttl`: executable observation, indicator, profile, unit, release, provenance and claim constraints.
+- `shapes.ttl`: executable observation, indicator, profile, unit, release, provenance, claim, passage and practice constraints.
 - `reasoning-contracts.yaml`: operation preconditions, aggregation policies, mapping rules, claim types and investigation patterns.
 - `warehouse-binding.yaml`: a concrete, explicitly draft mapping to the existing physical-production Mart rollup.
 - `examples/production.ttl`: entirely synthetic evidence with complete lineage and a correct combined yield.
+- `examples/passage.ttl`: a synthetic report edition published in 2023 about the 2022 season, with one passage and the claim it supports.
+- `examples/practice.ttl`: two synthetic extension guides, a fertiliser practice with a dose and a pesticide practice with its caveat.
 - `validate.py`: offline SHACL validator, date/scheme-aware membership cycle checks and deterministic YieldRule checks.
 - `tests/test_competency.py`: positive examples and adversarial competency questions.
+- `tests/test_passage.py`: competency questions for passages: publication date versus observation period, mention without support and edition mismatch.
+- `tests/test_practice.py`: competency questions for practices: a dose without a unit, guidance from another zone, conflicting sources and a pesticide without a caveat.
+- `domain-coverage.yaml`: for each of the 24 domains, the Mart classes, tables, measures and corpora that serve it today, the rules that apply and its gaps. `tests/test_domain_coverage.py` checks every reference.
+- `pipeline-enforcement.yaml`: the RAG module that enforces each preflight step, operation and claim type, with its known gap. `tests/test_enforcement.py` fails when a contract is unmapped or a mapped module no longer exists.
 - `catalogue-manifest.json`: measured counts and SHA-256 references to existing repository vocabulary sources.
 - `catalogue.py`: inventory regeneration and optional complete concept/relation export from existing seeds.
 
@@ -27,7 +33,7 @@ Those themes are distinct from the repository's 15 Mart indicator classes. The s
 
 The catalogue inventory contains **33,271 source-supplied entities**, **15 Mart classes**, and **251 rows in the repository geography input** at this package's creation. Those are repository counts, not a claim that there are 251 sovereign countries or that every entity has a verified measurement definition. Aliases, codes, relations and warehouse value mappings remain in the existing seed files referenced by the manifest.
 
-The original workbook's 214 indicators and its 287 value systems have not been reconciled against an authoritative source file. Their names, units, applicability and relationships are not invented here. The twelve definitions illustrate a precise format that can be applied to each verified workbook entry. A commodity is not automatically a complete value chain, and a vocabulary entity count is not a value-chain count.
+The 214 indicator names now come from the Continental OTA Dashboard and are generated into `ml-eng/ml/rag/helpers/ota_scope_catalogue.yaml`. That catalogue gives names and categories only. Their definitions, units, applicability and relationships, and the workbook's 287 value systems, have not been reconciled against an authoritative source and are not invented here. The twelve definitions illustrate a precise format that can be applied to each verified workbook entry. A commodity is not automatically a complete value chain, and a vocabulary entity count is not a value-chain count.
 
 ## The domain model
 
@@ -90,6 +96,12 @@ The serving profile checks that:
 10. Context-dependent units cannot advertise an unconditional conversion factor.
 11. Reviewed resolved mappings identify a target, source scope, rationale and reviewer.
 12. Causal claims identify evidence and a causal method. Passing that metadata check does not establish that the method or claim is scientifically sound.
+13. A practice names its kind, subject, source and ordered steps. Its source names a publisher, year and review status. A dose in a step has a value, a unit and a basis, such as per hectare or per plant.
+14. A missing zone, growth stage or season on a practice is unknown, not universal. A guidance claim about a different agro-ecological zone states the mismatch.
+15. A guidance claim is supported by a practice. Practices from different sources that recommend different doses for the same step are separate claims, not one merged procedure.
+16. Practices involving a regulated pesticide, veterinary medicine or other regulated input carry a label and registration caveat.
+17. A passage belongs to one document, which names its source, kind and publication date. A claim about a period is supported by a passage only when the period the passage observes covers it. The publication date does not count.
+18. A passage that only mentions a concept does not support a claim about it. A claim about a named edition is supported only by a passage from that edition.
 
 SHACL deliberately remains separate from OWL entailment. A missing assertion can be unknown under open-world semantics and still fail the application's required-fields contract.
 

@@ -18,6 +18,7 @@ from ml.rag.chatbot.retrieval_contract import choose_agg_vs_fact
 _YIELD_RE = re.compile(r"\b(yield|season|fnid|harvest\s+season)\b", re.I)
 _PRODUCT_DERIVED_SEASON_RE = re.compile(r"^(.+?)\s+season$", re.I)
 _SEASON_PRODUCTION_TABLE = "agg_production_country_season"
+_SUBNATIONAL_PRODUCTION_TABLE = "fct_yield"
 _SHARE_RE = re.compile(
     r"\b(import\s+(share|dependency|ratio)|domestic\s+supply|self[-\s]?sufficien|food\s+balance)\b",
     re.I,
@@ -209,6 +210,12 @@ def select_table_plans(
     plans: list[TablePlan] = []
 
     if code == "PROD":
+        if len(iso) == 1 and facets.get("geo_grain") in ("admin1", "admin2"):
+            # Only the FEWS NET table has states and districts. It is never mixed with
+            # FAOSTAT national rows, which come from a different source.
+            p = _plan(_SUBNATIONAL_PRODUCTION_TABLE, family_id="fnid_subnational", role="series")
+            if p:
+                return [p]
         if panel or multi:
             p = _plan("agg_production_country_year", family_id="agg_production_country_year_panel", role="panel")
             if p:
@@ -246,18 +253,11 @@ def select_table_plans(
         return _with_taxonomy_companions(plans, class_code=code, card=card, known=known)
 
     if code == "PRC":
-        if _MARKET_DETAIL_RE.search(query) and len(iso) == 1:
-            p = _plan("fct_prices", family_id="fews_market")
-            if p:
-                plans = [p]
-        else:
-            p = _plan("agg_prices_country_month", family_id="faostat_national")
-            if p:
-                plans = [p]
-            else:
-                default = _bare_table(str(card.get("default_table") or "fct_prices"))
-                p = _plan(default)
-                plans = [p] if p else []
+        # National prices come from fct_prices grouped by unit and currency; the country-month
+        # rollup averages across units and currencies and is not served.
+        family = "fews_market" if _MARKET_DETAIL_RE.search(query) and len(iso) == 1 else ""
+        p = _plan("fct_prices", family_id=family)
+        plans = [p] if p else []
         return _with_taxonomy_companions(plans, class_code=code, card=card, known=known)
 
     if code == "FVC":

@@ -77,6 +77,31 @@ _SEPARATE_ANALYSIS_RE = re.compile(
 )
 
 
+_PRACTICE_RE = re.compile(
+    r"\bhow\s+(?:do|can|should)\s+(?:i|we|farmers?|one|you)\b|"
+    r"\bhow\s+to\b|"
+    r"\bhow\s+(?:much|many|often|deep|far)\b[^?.!]{0,80}\b(?:should|do|must)\s+(?:i|we|farmers?|you)\b|"
+    r"\bwhat\s+should\s+(?:i|we|farmers?)\s+(?:apply|plant|use|spray|feed|do)\b|"
+    r"\b(?:best|right|recommended)\s+(?:way|time|practices?|rate|dose|spacing|variet(?:y|ies))\b",
+    re.I,
+)
+_FIGURE_RE = re.compile(
+    r"\b(?:statistics|stats|data(?:set)?|figures?|trends?|time\s+series)\b",
+    re.I,
+)
+
+
+def asks_for_practice(query: str) -> bool:
+    """Any clause asks how to do something on a farm: guidance, not a measured value."""
+    return bool(_PRACTICE_RE.search(query or ""))
+
+
+def is_practice_question(query: str) -> bool:
+    """A practice question that does not also ask for a figure from the warehouse."""
+    q = query or ""
+    return asks_for_practice(q) and not (_FIGURE_RE.search(q) or _SEPARATE_ANALYSIS_RE.search(q))
+
+
 def requests_document_content(query: str) -> bool:
     """Recognize a clause asking what a document says or recommends."""
     clauses = _document_clauses(query)
@@ -179,4 +204,9 @@ def _years_span(decomposition: dict[str, Any]) -> bool:
     return False
 
 
-__all__ = ["asks_about_causal_effect", "is_analytical_query"]
+__all__ = [
+    "asks_about_causal_effect",
+    "asks_for_practice",
+    "is_analytical_query",
+    "is_practice_question",
+]

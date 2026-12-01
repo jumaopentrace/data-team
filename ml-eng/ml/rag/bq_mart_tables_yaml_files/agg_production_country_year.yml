@@ -8,6 +8,11 @@ column_units:
   production_qty: t
   area_harvested: ha
   yield_recomputed: t/ha
+# Additive measures sum across disjoint rows. A ratio column is recomputed from its
+# numerator and denominator: SAFE_DIVIDE(SUM(num), SUM(den)), never AVG or SUM of the ratio.
+additive_columns: [production_qty, area_harvested]
+ratio_columns:
+  yield_recomputed: [production_qty, area_harvested]
 # Requirement measure id -> the column that stores it.
 measure_column_ids:
   production: production_qty

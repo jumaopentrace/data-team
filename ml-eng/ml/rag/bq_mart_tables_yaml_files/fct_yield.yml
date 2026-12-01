@@ -4,7 +4,23 @@ source:
   layer: mart_dev
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: FNID–season yield_raw (area/qty/yield)
-grain_columns: [country_iso3, season_key, product_key, year, source_key]
+grain_columns: [geography_key, country_iso3, season_key, product_key, year, source_key]
+column_units:
+  production_qty: t
+  area_harvested: ha
+  yield_value: t/ha
+# Additive measures sum across disjoint rows. A ratio column is recomputed from its
+# numerator and denominator: SAFE_DIVIDE(SUM(num), SUM(den)), never AVG or SUM of the ratio.
+additive_columns: [production_qty, area_harvested]
+ratio_columns:
+  yield_value: [production_qty, area_harvested]
+# Requirement measure id -> the column that stores it.
+measure_column_ids:
+  production: production_qty
+  area_harvested: area_harvested
+  yield: yield_value
+# metric restates the crop (production_maize_yield); every row carries area, production and yield.
+label_only_columns: [metric]
 entity_type: production
 columns:
 - name: yield_key
@@ -434,7 +450,7 @@ sql_generation_hints:
 - Yield = production / area when computing from components; use yield column when
   present
 bind_spine:
-  geography_key: dim_geography.country_iso3
+  geography_key: dim_geography.admin_1_name
   product_key: dim_product.product_name
   source_key: dim_source.organisation_name
   season_key: dim_season.season_name

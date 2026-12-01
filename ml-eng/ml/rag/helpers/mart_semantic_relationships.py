@@ -43,7 +43,6 @@ _DIM_SEASON_JOIN = _join("dim_season", ["season_key"], "LEFT", "Season labels vi
 _DIM_CLASSIFICATION_JOIN = _join(
     "dim_classification", ["classification_key"], "LEFT", "IPC phase labels via classification_key"
 )
-_DIM_SCENARIO_JOIN = _join("dim_scenario", ["scenario_key"], "LEFT", "IPC scenario labels via scenario_key")
 _DIM_LIVESTOCK_JOIN = _join("dim_livestock", ["livestock_key"], "LEFT", "Species labels via livestock_key")
 _DIM_DISEASE_JOIN = _join("dim_disease", ["disease_key"], "LEFT", "Hazard/disease labels via disease_key")
 _DIM_HOUSEHOLD_JOIN = _join("dim_household", ["household_key"], "LEFT", "Household attributes via household_key")
@@ -81,7 +80,6 @@ SEMANTIC_RELATIONSHIPS: dict[str, dict[str, Any]] = {
     ),
     "fct_prices": _rels(
         joins=[_DIM_GEO_JOIN, _DIM_PRODUCT_JOIN, _DIM_MARKET_JOIN, _DIM_UNIT_JOIN, _DIM_SOURCE_JOIN],
-        companions=[_comp("agg_prices_country_month", "country monthly rollups")],
         do_not=[_avoid("fct_production", "prices vs production — separate queries unless analytical")],
     ),
     "fct_trade": _rels(
@@ -91,7 +89,6 @@ SEMANTIC_RELATIONSHIPS: dict[str, dict[str, Any]] = {
     ),
     "fct_food_security": _rels(
         joins=[_DIM_GEO_JOIN, _DIM_CLASSIFICATION_JOIN],
-        companions=[_comp("agg_food_security_monthly", "country monthly IPC rollups")],
         do_not=[_avoid("fct_household", "IPC vs household FIES — different grains")],
     ),
     "fct_food_balance": _rels(
@@ -213,22 +210,6 @@ SEMANTIC_RELATIONSHIPS: dict[str, dict[str, Any]] = {
     "agg_soil_admin": _rels(
         joins=[_DIM_GEO_JOIN, _DIM_SOURCE_JOIN],
         companions=[_comp("fct_soil_health", "plot-level detail")],
-    ),
-    "agg_food_security_monthly": _rels(
-        joins=[
-            _DIM_GEO_JOIN,
-            _DIM_CLASSIFICATION_JOIN,
-            _DIM_SCENARIO_JOIN,
-            _join("dim_time", ["time_key"], "LEFT", "Calendar year for monthly observation keys"),
-        ],
-    ),
-    "agg_food_security_country_month": _rels(
-        joins=[_DIM_GEO_JOIN, _DIM_SOURCE_JOIN],
-        companions=[_comp("agg_food_security_monthly", "national monthly rollups")],
-    ),
-    "agg_prices_country_month": _rels(
-        joins=[_DIM_GEO_JOIN, _DIM_PRODUCT_JOIN],
-        companions=[_comp("fct_prices", "detail rows")],
     ),
     "agg_emissions_country_year": _rels(
         joins=[_DIM_GEO_JOIN, _DIM_ITEM_JOIN, _DIM_ELEMENT_JOIN, _DIM_SOURCE_JOIN],
