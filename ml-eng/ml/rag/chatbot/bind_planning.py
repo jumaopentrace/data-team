@@ -1,6 +1,6 @@
 """Single entry point for compiling a table bind contract from a resolved request.
 
-Applies the coverage-aware time policy to relative phrases before binding, so the
+Applies the coverage-aware time policy to relative phrases (and to no time at all on partitioned facts) before binding, so the
 compiler never sees a calendar window the table cannot hold, and records the policy
 on the contract for disclosure in the answer.
 """
@@ -15,6 +15,7 @@ from ml.rag.chatbot.bq_table_schema_yaml import (
     resolve_geo_literals_for_table,
     year_column,
 )
+from ml.rag.chatbot.bq_sql_validate import requires_time_bound
 from ml.rag.chatbot.geo_iso3 import name_to_iso3
 from ml.rag.chatbot.time_policy import is_relative, resolve_relative_window
 
@@ -51,9 +52,14 @@ def apply_time_policy(
     query: str,
     country_labels: list[str] | None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Return (facets for binding, time policy record). Strict windows pass through unchanged."""
+    """Return (facets for binding, time policy record). Strict windows pass through unchanged.
+
+    A question with no time at all, on a table that refuses unbounded SQL, reads as
+    the newest year the warehouse holds for the requested places.
+    """
     windows = facets.get("time_windows") if isinstance(facets.get("time_windows"), list) else []
-    if not is_relative(windows) or not year_column(table_id):
+    unstated = not windows and not facets.get("time_start") and not facets.get("time_end")
+    if not (is_relative(windows) or unstated and requires_time_bound(table_id)) or not year_column(table_id):
         return facets, {}
     labels = list(country_labels or facets.get("geography") or [])
     iso3s = _iso3s(table_id, labels)
@@ -67,6 +73,9 @@ def apply_time_policy(
         series=wants_series(facets, query),
     )
     record = window.to_dict()
+    if unstated and window.start_year is not None and window.end_year is not None:
+        span = f"{window.start_year}" if window.start_year == window.end_year else f"{window.start_year}-{window.end_year}"
+        record["disclosure"] = f"No year was given, so this uses {span}, the newest data in {window.coverage_table}."
     adjusted = dict(facets)
     adjusted["time_windows"] = []
     if window.start_year is None or window.end_year is None:

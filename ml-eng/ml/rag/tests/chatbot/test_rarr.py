@@ -69,6 +69,17 @@ def test_statements_skip_headings_and_list_markers() -> None:
     ]
 
 
+def test_marker_after_full_stop_stays_with_its_statement() -> None:
+    text = (
+        "Maize output is concentrated in the north. [Source 1]\n\n"
+        "1. **Kaduna**: about 857,000 tonnes, the highest of the states listed. [Source 1]\n"
+        "2. **Niger**: about 614,000 tonnes.\n[Source 1]"
+    )
+    rows = rarr.statement_rows(text, {1})
+    assert len(rows) == 3
+    assert all(row["verified"] for row in rows)
+
+
 def test_score_without_evidence_is_low_not_a_refusal() -> None:
     rows = rarr.statement_rows("Teff is grown mostly in Ethiopia. It tolerates waterlogged soils.", set())
     acf = rarr.score_revision(
@@ -302,3 +313,79 @@ def test_revision_skipped_when_request_budget_is_spent(monkeypatch: pytest.Monke
     assert out["answer"] == _EVIDENCE_STATE["answer"]
     assert "left for revision" in out["rarr"]["reason"]
 
+
+
+def test_revise_states_a_correction_without_arguing_with_the_unseen_draft() -> None:
+    from ml.rag.chatbot.rarr import _REVISE_PROMPT
+
+    assert "the reader never saw the draft" in _REVISE_PROMPT
+    assert "do not repeat the replaced figure" in _REVISE_PROMPT
+
+
+class _Span:
+    def __init__(self, name: str, input_data: Any) -> None:
+        self.name, self.input, self.output = name, input_data, None
+
+    def update(self, output: Any = None, **_: Any) -> None:
+        self.output = output
+
+
+class _RecordingLangfuse:
+    """Stands in for the Langfuse client: keeps every span the RARR path opens."""
+
+    def __init__(self) -> None:
+        self.spans: list[_Span] = []
+
+    def start_as_current_observation(self, *, as_type: str, name: str, input: Any = None) -> Any:
+        from contextlib import contextmanager
+
+        @contextmanager
+        def _observation() -> Any:
+            span = _Span(name, input)
+            self.spans.append(span)
+            yield span
+
+        return _observation()
+
+    def by_name(self, name: str) -> list[_Span]:
+        return [span for span in self.spans if span.name == name]
+
+
+def _record_spans(monkeypatch: pytest.MonkeyPatch) -> _RecordingLangfuse:
+    client = _RecordingLangfuse()
+    monkeypatch.setattr("ml.rag.observability.get_langfuse_client", lambda: client)
+    return client
+
+
+def test_every_rarr_step_is_traced(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _record_spans(monkeypatch)
+    monkeypatch.setattr(rarr, "_RETRY_PAUSE_S", 0.0)
+    monkeypatch.setattr(graph_mod, "_get_compiled_graph", lambda: _FakeGraph(dict(_EVIDENCE_STATE)))
+    replies = iter(["Maize yields in Kenya rose in 2024.", "", "Maize yields fell in Kenya in 2024 [Source 1]."])
+    monkeypatch.setattr(rarr, "llm_chat_complete", lambda messages, **kw: next(replies))
+    graph_mod.run_rag("why did maize yields fall in Kenya", answer_mode="rarr")
+
+    names = {span.name for span in client.spans}
+    assert {"rarr", "rarr_draft", "rarr_retrieve", "rarr_revise", "rarr_evidence",
+            "rarr_revise_attempt", "rarr_checks", "rarr_score"} <= names
+    assert [span.input["attempt"] for span in client.by_name("rarr_revise_attempt")] == [1, 2]
+    assert client.by_name("rarr_draft")[0].output["draft_chars"] > 0
+    assert client.by_name("rarr_retrieve")[0].output["evidence_items"] == 1
+    assert client.by_name("rarr_evidence")[0].output["sources"][0]["id"] == 1
+    checks = client.by_name("rarr_checks")[0].output
+    assert checks["statements_total"] == 1 and checks["statements_verified"] == 1
+    assert client.by_name("rarr_score")[0].output["band"]
+    summary = client.by_name("rarr")[0].output
+    assert summary["status"] == "revised" and summary["revise_attempts"] == 2
+    assert summary["statements_verified"] == 1
+    assert "draft" not in summary
+
+
+def test_a_skipped_rarr_request_records_why(monkeypatch: pytest.MonkeyPatch) -> None:
+    client = _record_spans(monkeypatch)
+    monkeypatch.setattr(graph_mod, "_get_compiled_graph", lambda: _FakeGraph({"answer": "I am ADZA.", "answer_outcome": ""}))
+    _stub_llm(monkeypatch, {"rarr_draft": "draft"})
+    graph_mod.run_rag("who are you", answer_mode="rarr")
+    summary = client.by_name("rarr")[0].output
+    assert summary == {**summary, "status": "skipped", "reason": "route did not retrieve evidence"}
+    assert not client.by_name("rarr_revise")

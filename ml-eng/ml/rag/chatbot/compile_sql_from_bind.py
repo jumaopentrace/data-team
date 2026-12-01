@@ -22,6 +22,7 @@ from ml.rag.chatbot.bq_table_schema_yaml import (
     grain_columns,
     load_mart_table_schema,
     load_table_schema,
+    ratio_columns,
     year_column,
 )
 from ml.rag.chatbot.coverage_ledger import operation_supported
@@ -121,6 +122,14 @@ def _job_kind(job: str, pattern: str) -> str:
     return ""
 
 
+def _aggregate_expr(table_id: str, column: str) -> str:
+    """A declared ratio is recomputed from its parts; other measures use their aggregate."""
+    parts = ratio_columns(table_id).get(column.lower())
+    if parts:
+        return f"SAFE_DIVIDE(SUM({parts[0]}), SUM({parts[1]}))"
+    return f"{_aggregate_fn(column)}({column})"
+
+
 def _aggregate_fn(column: str) -> str:
     low = column.lower()
     if "yield" in low or low.endswith("_avg") or "pct_" in low:
@@ -141,14 +150,13 @@ def _filtered_columns(sql: str) -> set[str]:
     return {match.group(1).lower() for match in _FILTERED_COL_RE.finditer(sql or "")}
 
 
-def _unnamed_discriminators(table_id: str, where_sql: str, names: set[str]) -> list[str]:
-    """Discriminators the statement does not filter. Selecting them keeps rows labeled."""
-    filtered = _filtered_columns(where_sql)
+def _discriminators(table_id: str, names: set[str]) -> list[str]:
+    """Discriminators, filtered or not. Selecting them keeps each row labeled with its measure."""
     wanted = metric_discriminator_names()
     out: list[str] = []
     for col in discriminator_columns(table_id):
         low = col.lower()
-        if low in wanted and low in names and low not in filtered and low not in out:
+        if low in wanted and low in names and low not in out:
             out.append(low)
     return out
 
@@ -334,7 +342,7 @@ def compile_sql_from_bind(
         _append_columns(select_list, ["as_of_date_basis"])
     _append_columns(select_list, [col for col in grain if col in names and col not in hash_keys])
     _append_columns(select_list, direct_labels)
-    _append_columns(select_list, _unnamed_discriminators(bare, where_sql, names))
+    _append_columns(select_list, _discriminators(bare, names))
     _append_columns(select_list, sorted(col for col in names if _is_unit_column(col)))
     if kind == "breakdown":
         for dim in breakdown or []:
@@ -372,7 +380,7 @@ def compile_sql_from_bind(
         measure_set = {c.lower() for c in cols[:4] if c.lower() not in discriminators}
         grouped = [c for c in select_list if c.lower() not in measure_set]
         agg = [
-            f"{_aggregate_fn(c)}({c}) AS {_output_name(c)}"
+            f"{_aggregate_expr(bare, c)} AS {_output_name(c)}"
             for c in select_list
             if c.lower() in measure_set
         ]
@@ -417,7 +425,7 @@ _RANK_RE = re.compile(
     re.IGNORECASE,
 )
 _COMPARE_RE = re.compile(
-    r"\b(compar(?:e|ed|ing|ison)|versus|vs\.?|differ(?:s|ence|ences)?)\b",
+    r"\b(compar(?:e|ed|ing|ison|ative)|versus|vs\.?|differ(?:s|ence|ences)?)\b",
     re.IGNORECASE,
 )
 _CATEGORY_RE = re.compile(

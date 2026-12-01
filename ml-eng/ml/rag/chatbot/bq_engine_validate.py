@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 
 from ml.rag.chatbot.bq_sql_validate import (
+    validate_measure_aggregation,
     validate_sql_column_allowlist,
     validate_sql_table_allowlist,
 )
@@ -40,9 +41,9 @@ def validate_engine_sql(
     err = validate_sql_table_allowlist(sql, tables)
     if err:
         return False, err
-    err = validate_sql_column_allowlist(sql, tables)
+    err = validate_sql_column_allowlist(sql, tables) or validate_measure_aggregation(sql)
     if err:
-        return False, err or ""
+        return False, err
     return True, ""
 
 

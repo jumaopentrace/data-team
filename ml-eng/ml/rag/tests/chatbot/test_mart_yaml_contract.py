@@ -77,7 +77,6 @@ def test_should_not_keep_keys_or_measures(col: str) -> None:
         ("agg_hdi_latest", "Latest year per country only"),
         ("fct_food_hazards", "JOIN dim_disease"),
         ("fct_insurance", "Household insurance record grain"),
-        ("agg_prices_country_month", "Prefer for country-month price rollups"),
         ("fct_emissions", "do not invent element labels"),
         ("fct_soil_health", "prefer agg_soil_admin"),
         ("agg_soil_admin", "Admin rollup companion"),

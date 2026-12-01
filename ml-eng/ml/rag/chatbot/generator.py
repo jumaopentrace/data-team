@@ -1033,6 +1033,16 @@ def _format_source_citation(item: dict[str, Any]) -> str | None:
             return None if _looks_like_body_prose(line) else line
         return None
 
+    if kind in ("formation", "agricultural_practise", "textbook"):
+        title = str(meta.get("title") or meta.get("article_title") or "").strip()
+        if not title or len(title) > 300 or "\n" in title:
+            return None
+        publisher = str(meta.get("publisher") or "").strip()
+        year = str(meta.get("publication_year") or "").strip()
+        entry = f"{title} — {publisher}" if publisher else title
+        line = f"[Practice guide] {entry} ({year})" if year else f"[Practice guide] {entry}"
+        return None if _looks_like_body_prose(line) else line
+
     if kind in ("ota_insight", "ota_metric"):
         # Ingestion copies the whole chunk into metric_text when a record has no metric,
         # so only a short, single-line metric name that differs from the insight is a title.
@@ -1066,6 +1076,8 @@ def _source_kind_display(kind: str) -> str:
         return "Policy/Public"
     if kind in ("news_article", "news"):
         return "News"
+    if kind in ("formation", "agricultural_practise", "textbook"):
+        return "Practice guide"
     if kind in ("ota_insight", "ota_metric"):
         return "OTA Insight"
     if kind == "web_wikipedia":
@@ -2467,8 +2479,9 @@ def generate(
                 allowed_subtopics=answer_subtopics,
             )
         )
+    # A question about causes needs a cited document, whether or not it named one.
     comparison_narrative_unavailable = bool(
-        verified_comparison and contract.documents
+        verified_comparison and (contract.documents or contract.job == "diagnose")
         and (not (document_ids & extract_referenced_source_ids(cleaned)) or answer_was_length_capped())
     )
     if comparison_narrative_unavailable:
@@ -2482,7 +2495,7 @@ def generate(
         from ml.rag.chatbot.price_list_answer import production_growth, production_growth_leader
 
         warehouse_sources = [(ref.source_id, ref.item) for ref in source_registry if is_warehouse_item(ref.item)]
-        countries = {country for by_country in production_growth(warehouse_sources).values() for country in by_country}
+        countries = {country for _window, by_country in production_growth(warehouse_sources).values() for country in by_country}
         cleaned = drop_contradicted_growth(cleaned, production_growth_leader(warehouse_sources), countries)
         document_ids = {ref.source_id for ref in source_registry if is_document_item(ref.item)}
         report_narrative_unavailable = bool(

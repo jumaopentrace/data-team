@@ -9,19 +9,32 @@ from ml.rag.chatbot.bq_table_schema_yaml import (
     CORE_METRIC_DISCRIMINATORS as _CORE_METRIC_DISCRIMINATORS,
     GRAIN_METRIC_DISCRIMINATORS as _GRAIN_METRIC_DISCRIMINATORS,
     TableBindContract,
+    additive_columns,
     columns_for_mart_tables,
     columns_for_tables,
     default_discriminator_value,
     dictionary_samples_for_column,
     geo_column,
+    label_only_columns,
     load_mart_table_schema,
     load_table_schema,
+    measure_conditions,
+    ratio_columns,
+    series_columns,
     value_samples_for_mart_tables,
     value_samples_for_tables,
     year_column,
 )
 from ml.rag.chatbot.price_vocab import price_vocab_values
-from ml.rag.chatbot.sql_ast_validate import parse_select, physical_tables, unknown_columns
+from ml.rag.chatbot.sql_ast_validate import (
+    combined_ratios,
+    cross_source_sums,
+    parse_select,
+    physical_tables,
+    unconditioned_aggregates,
+    unknown_columns,
+    zero_filled,
+)
 from ml.rag.chatbot.value_index import complete_enum
 from ml.rag.helpers.mart_semantic_relationships import SEMANTIC_RELATIONSHIPS
 
@@ -38,6 +51,11 @@ _DIMENSION_LABEL_COLUMNS: dict[str, tuple[str, str]] = {
 }
 
 _LARGE_PARTITIONED_TABLES = frozenset({"fct_production", "fct_trade", "fct_prices", "fct_yield"})
+
+def requires_time_bound(table_id: str) -> bool:
+    """Large partitioned facts refuse SQL without an as_of_date or year filter."""
+    return table_id.split(".")[-1].lower() in _LARGE_PARTITIONED_TABLES
+
 
 _YIELD_ELEMENT_VALUES = frozenset({"yield"})
 _YIELD_METRIC_TOKENS = ("yield",)
@@ -310,6 +328,9 @@ def _reasoner_allowed_tables(selected: set[str]) -> set[str]:
     }
     expanded = set(allowed)
     for bare in allowed:
+        # A year filter on a time_key table joins dim_time (compile_time_filter_sql).
+        if "time_key" in {c.lower() for c in _yaml_columns_for_table(bare) or ()}:
+            expanded.add("dim_time")
         rel = SEMANTIC_RELATIONSHIPS.get(bare) or {}
         for join in rel.get("joins_with") or []:
             if not isinstance(join, dict):
@@ -469,7 +490,8 @@ def _required_metric_cols_for_table(bare: str, samples_by_col: dict[str, set[str
         grain_raw = ""
     grain = str(grain_raw).lower().replace("×", " ")
     grain_tokens = set(re.findall(r"[a-z][a-z0-9_]*", grain))
-    sample_cols = {str(k).lower(): k for k in (samples_by_col or {})}
+    restated = label_only_columns(bare)
+    sample_cols = {str(k).lower(): k for k in (samples_by_col or {}) if str(k).lower() not in restated}
     required: list[str] = []
     for cl, _orig in sample_cols.items():
         stem = cl[:-5] if cl.endswith("_name") else cl
@@ -825,6 +847,75 @@ def validate_sql_column_allowlist(sql: str, table_ids: set[str] | None = None) -
     )
 
 
+# Columns that identify a row's source; a sum keyed on any of them stays within one source.
+_SOURCE_COLUMNS = frozenset({"source_key", "source_id", "organisation_name"})
+
+
+def validate_measure_aggregation(sql: str) -> str | None:
+    """
+    Reject SQL that combines a ratio column directly, adds a measure across sources,
+    or turns a missing measure into zero.
+
+    Roles come from each table's YAML ``additive_columns``, ``ratio_columns``,
+    ``series_columns`` and ``measure_conditions`` (docs/reasoning-ontology/reasoning-contracts.yaml:
+    aggregate, derive_yield, missing, principles.sources, compare.ordinal_guard, dimension_rules.scenario).
+    """
+    root, err = parse_select(sql)
+    if err:
+        return err
+    ratios: dict[str, tuple[str, str]] = {}
+    measures: set[str] = set()
+    sourced: set[str] = set()
+    conditions: dict[str, tuple[str, str]] = {}
+    series: dict[str, set[str]] = {}
+    for table in physical_tables(root):
+        table_ratios = ratio_columns(table.name)
+        table_additive = additive_columns(table.name)
+        ratios.update(table_ratios)
+        measures |= table_additive | set(table_ratios)
+        if {c.lower() for c in _yaml_columns_for_table(table.name) or ()} & _SOURCE_COLUMNS:
+            sourced |= table_additive
+        conditions.update(measure_conditions(table.name))
+        for column in series_columns(table.name):
+            series.setdefault(column, set()).update(table_additive)
+    combined = combined_ratios(root, set(ratios))
+    if combined:
+        column = combined[0]
+        numerator, denominator = ratios[column]
+        return (
+            f"SQL sums or averages the ratio column {column}, which mixes rows with different "
+            f"denominators. Recompute it from the same rows as "
+            f"SAFE_DIVIDE(SUM({numerator}), SUM({denominator}))."
+        )
+    coded = unconditioned_aggregates(root, conditions)
+    if coded:
+        column, value = conditions[coded[0]]
+        return (
+            f"SQL sums or averages {coded[0]} without {column} = '{value}'. Other rows hold category "
+            "codes (such as IPC phases), which are not quantities to add or average."
+        )
+    mixed = cross_source_sums(root, sourced, set(_SOURCE_COLUMNS))
+    if mixed:
+        return (
+            f"SQL adds {', '.join(mixed)} across sources. Different sources are separate series: "
+            "group or partition by source_key, or filter to one source."
+        )
+    for column, measured in sorted(series.items()):
+        mixed = cross_source_sums(root, measured, {column})
+        if mixed:
+            return (
+                f"SQL adds {', '.join(mixed)} across {column} values. Each {column} is a separate "
+                f"series: group or partition by {column}, or filter to one."
+            )
+    filled = zero_filled(root, measures)
+    if filled:
+        return (
+            f"SQL replaces missing {', '.join(filled)} with 0. A missing measure is unknown, "
+            f"not zero: leave it NULL, or exclude it with {filled[0]} IS NOT NULL."
+        )
+    return None
+
+
 def validate_sql_complete_index_literals(
     sql: str,
     table_ids: set[str] | None = None,
@@ -928,7 +1019,7 @@ def validate_sql_value_samples(sql: str, table_ids: set[str] | None = None) -> s
             by_col.setdefault(col.lower(), set()).update(vals)
     for col in _SHARED_DICTIONARY_COLUMNS:
         by_col.setdefault(col, set()).update(dictionary_samples_for_column(col))
-    if refs & {"fct_prices", "agg_prices_country_month"}:
+    if "fct_prices" in refs:
         for col in ("price_type", "price_source", "metric"):
             if col in by_col:
                 by_col[col].update(price_vocab_values(col))

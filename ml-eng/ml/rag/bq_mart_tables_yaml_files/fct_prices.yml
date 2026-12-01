@@ -463,7 +463,7 @@ indicator_families:
   filters: price_source='faostat'
 sql_generation_hints:
 - JOIN dim_market for market names; dim_geography for country labels
-- Prefer agg_prices_country_month for country monthly rollups
+- Group by unit and currency, and count distinct market_key, when averaging across markets
 bind_spine:
   geography_key: dim_geography.country_iso3
   product_key: dim_product.product_name

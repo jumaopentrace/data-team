@@ -93,6 +93,8 @@ Thin wrapper around `run_rag` (same as CLI, alternate module path).
 
 ## 2. Qdrant collection management
 
+For a full rebuild of the document collections (layout, every payload field, order of work, verification and rollback), follow [`QDRANT_REBUILD.md`](QDRANT_REBUILD.md).
+
 ### `python -m ml.rag.scripts.migrate_acf_payload_fields`
 
 **File:** [`scripts/migrate_acf_payload_fields.py`](../scripts/migrate_acf_payload_fields.py)

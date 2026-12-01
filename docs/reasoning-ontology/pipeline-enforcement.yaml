@@ -1,0 +1,136 @@
+# Where the RAG pipeline enforces each obligation in reasoning-contracts.yaml.
+# Decision: docs/adr/0010-pipeline-enforces-the-reasoning-contracts.md
+# Paths are relative to the repository root. tests/test_enforcement.py checks that every
+# preflight step, operation and claim type is mapped, and that every named module exists.
+# `gap` is the known missing enforcement; null means none is known.
+version: 1.0.0
+contracts: docs/reasoning-ontology/reasoning-contracts.yaml
+plan: docs/plans/reasoning-ontology-coverage.md
+
+preflight:
+  - step: Preserve Question place and each requested time window independently.
+    modules:
+      - ml-eng/ml/rag/chatbot/turn_contract.py
+      - ml-eng/ml/rag/chatbot/time_resolver.py
+      - ml-eng/ml/rag/chatbot/time_policy.py
+      - ml-eng/ml/rag/chatbot/geo_policy.py
+    gap: null
+  - step: Resolve reviewed source-qualified mappings; retain unresolved ambiguity.
+    modules:
+      - ml-eng/ml/rag/chatbot/ontology_routing.py
+      - ml-eng/ml/rag/chatbot/agri_measure_ontology.py
+      - ml-eng/ml/rag/chatbot/measure_vocab.py
+      - ml-eng/ml/rag/chatbot/product_vocab.py
+    gap: The mapping relation (exact, broader, related) is not carried, so a lexical match can act as exact. Ontology routing flags are off by default.
+  - step: Select a Mart fact family and one representation, detailed or aggregate.
+    modules:
+      - ml-eng/ml/rag/chatbot/class_table_router.py
+      - ml-eng/ml/rag/chatbot/capability_registry.py
+    gap: null
+  - step: Bind the complete profile, measure, source, release, units and statistical basis.
+    modules:
+      - ml-eng/ml/rag/chatbot/bind_planning.py
+      - ml-eng/ml/rag/chatbot/compile_sql_from_bind.py
+      - ml-eng/ml/rag/chatbot/bq_table_schema_yaml.py
+    gap: Roles are declared for the production tables (agg_production_country_year, fct_yield) and fct_food_security (additive value, scenario series, population-only quantity); other tables follow domain by domain (plan slice A4). The price and food-security rollups are not served.
+  - step: Validate observations before numerical operations.
+    modules:
+      - ml-eng/ml/rag/chatbot/bq_sql_validate.py
+      - ml-eng/ml/rag/chatbot/sql_ast_validate.py
+      - ml-eng/ml/rag/chatbot/bq_context_enrich.py
+    gap: Ratio, zero-fill, series and category-code checks cover only tables that declare measure roles (plan slice A4).
+  - step: Check operation-specific compatibility, support coverage and denominator conditions.
+    modules:
+      - ml-eng/ml/rag/chatbot/evidence_requirements.py
+      - ml-eng/ml/rag/chatbot/coverage_ledger.py
+      - ml-eng/ml/rag/chatbot/mart_coverage.py
+    gap: The shared-period rule covers production growth only, and the one-source check covers only tables that declare measure roles (plan slice A4).
+  - step: Execute deterministic arithmetic; attach the actual inputs and rule version.
+    modules:
+      - ml-eng/ml/rag/chatbot/price_list_answer.py
+      - ml-eng/ml/rag/chatbot/africa_rank.py
+      - ml-eng/ml/rag/chatbot/numeric_grounding.py
+    gap: Results do not record a rule version.
+  - step: Separate reported, calculated, associated, causal and proposed claims in the explanation.
+    modules:
+      - ml-eng/ml/rag/chatbot/rarr.py
+      - ml-eng/ml/rag/chatbot/claim_types.py
+      - ml-eng/ml/rag/chatbot/acf_scoring.py
+      - ml-eng/ml/rag/chatbot/generation_prompt.py
+    gap: RARR labels each statement in its trace; the answer text does not show the labels, and the evidence-only answer path is not labelled.
+
+operations:
+  applicability:
+    modules:
+      - ml-eng/ml/rag/chatbot/capability_registry.py
+    gap: A missing crop-country link is not distinguished from a reviewed restriction. Practice guidance is not checked against the zone, season or stage asked about.
+  lookup:
+    modules:
+      - ml-eng/ml/rag/chatbot/bind_planning.py
+      - ml-eng/ml/rag/chatbot/compile_sql_from_bind.py
+      - ml-eng/ml/rag/chatbot/evidence_requirements.py
+    gap: null
+  compare:
+    modules:
+      - ml-eng/ml/rag/chatbot/evidence_requirements.py
+      - ml-eng/ml/rag/chatbot/price_list_answer.py
+    gap: Price and other non-production comparisons are not yet held to a shared period (plan slice A4).
+  aggregate:
+    modules:
+      - ml-eng/ml/rag/chatbot/africa_rank.py
+      - ml-eng/ml/rag/chatbot/bq_sql_validate.py
+      - ml-eng/ml/rag/chatbot/compile_sql_from_bind.py
+    gap: Ratio, cross-source and zero-fill checks cover only tables that declare measure roles (plan slice A4).
+  derive_yield:
+    modules:
+      - data-eng/dbt/models/mart_dev/aggregates/agg_production_country_year.sql
+      - ml-eng/ml/rag/chatbot/compile_sql_from_bind.py
+      - ml-eng/ml/rag/chatbot/bq_sql_validate.py
+    gap: null
+  explain:
+    modules:
+      - ml-eng/ml/rag/chatbot/citation_pack.py
+      - ml-eng/ml/rag/chatbot/acf_scoring.py
+      - ml-eng/ml/rag/chatbot/answer_outcome.py
+    gap: Rule versions and denominator basis are not part of the explanation.
+  investigate:
+    modules:
+      - ml-eng/ml/rag/chatbot/rarr.py
+      - ml-eng/ml/rag/chatbot/claim_types.py
+    gap: RARR labels unsupported explanations as proposed in its trace only; the answer text does not mark them as hypotheses.
+
+claim_types:
+  reported:
+    modules:
+      - ml-eng/ml/rag/chatbot/rarr.py
+      - ml-eng/ml/rag/chatbot/document_evidence.py
+      - ml-eng/ml/rag/chatbot/dose_grounding.py
+      - ml-eng/ml/rag/chatbot/claim_types.py
+    gap: A document figure becomes a candidate only when one sentence names the measure with a figure in a declared unit, for the asked product, place and year, but RARR does not compare a cited figure's unit with the claim's. Only doses in practice answers are checked against the cited passage's numbers. document_evidence.py admits a passage whose publication year falls in the asked window even when the years it states do not (its fact candidates do require a stated year in the window). Named editions are matched on the title's year only, and RARR does not check mentions, periods or editions.
+  calculated:
+    modules: [ml-eng/ml/rag/chatbot/price_list_answer.py, ml-eng/ml/rag/chatbot/africa_rank.py]
+    gap: These answers are calculated by construction but carry no label or rule version. RARR labels nothing as calculated, because the reviser does no deterministic arithmetic.
+  associated:
+    modules: [ml-eng/ml/rag/chatbot/rarr.py, ml-eng/ml/rag/chatbot/claim_types.py]
+    gap: Association is read from wording only (associated with, linked to, coincided).
+  causal:
+    modules: [ml-eng/ml/rag/chatbot/rarr.py, ml-eng/ml/rag/chatbot/claim_types.py]
+    gap: A cited passage counts as a causal finding when it states a cause or names a causal design; the scientific review the contract asks for is not done. A downgraded statement keeps its causal wording in the answer.
+  proposed:
+    modules: [ml-eng/ml/rag/chatbot/rarr.py, ml-eng/ml/rag/chatbot/claim_types.py]
+    gap: Read from wording only (should, may, could, an opening instruction).
+  guidance:
+    modules:
+      - ml-eng/ml/rag/chatbot/routing_plan.py
+      - ml-eng/ml/rag/chatbot/corpus_catalog.py
+      - ml-eng/ml/rag/chatbot/dose_grounding.py
+      - ml-eng/ml/rag/chatbot/generator.py
+    gap: Practice questions reach the guidance corpora and doses are checked against the cited passage, but RARR labels a sourced recommendation as reported, not guidance. Zone, season and stage mismatch, conflicting sources and pesticide caveats are not checked at runtime, and the formation ingest stamps no zone, stage or steps (the formation collection is also empty).
+
+# The pipeline keeps its own requirement statuses, defined in evidence_requirements.py.
+outcomes:
+  module: ml-eng/ml/rag/chatbot/evidence_requirements.py
+  valid: [satisfied]
+  invalid: [rejected]
+  unknown: [no_match, timed_out, unavailable, not_queried]
+  unsupported: [unsupported]

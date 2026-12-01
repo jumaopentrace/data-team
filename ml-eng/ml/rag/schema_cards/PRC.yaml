@@ -4,7 +4,6 @@ web_policy: never
 default_table: fct_prices
 tables:
   - fct_prices
-  - agg_prices_country_month
   - dim_market
   - dim_geography
   - dim_product

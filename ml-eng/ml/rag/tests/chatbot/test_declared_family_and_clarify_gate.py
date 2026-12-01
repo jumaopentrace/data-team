@@ -147,5 +147,5 @@ def test_coarse_branches_keep_their_tables() -> None:
         card=load_schema_card("FVC") or {},
         iso_list=["GHA"],
     )
-    assert prices[0].table_id == "agg_prices_country_month"
+    assert prices[0].table_id == "fct_prices"
     assert balance[0].table_id == "agg_food_balance_country_year"

@@ -18,6 +18,7 @@ from ml.rag.chatbot.bq_mart_sql import mart_dataset
 from ml.rag.chatbot.bq_sql_validate import (
     dry_run_sql,
     max_bytes_billed_for_source,
+    validate_measure_aggregation,
     validate_required_metric_filters,
     validate_sql_column_allowlist,
 )
@@ -158,8 +159,10 @@ def _admit_sql(
     *,
     table_id: str,
 ) -> tuple[bool, int, str]:
-    invalid = validate_required_metric_filters(sql, {table_id}) or validate_sql_column_allowlist(
-        sql, {table_id}
+    invalid = (
+        validate_required_metric_filters(sql, {table_id})
+        or validate_sql_column_allowlist(sql, {table_id})
+        or validate_measure_aggregation(sql)
     )
     if invalid:
         return False, 0, invalid

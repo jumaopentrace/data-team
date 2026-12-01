@@ -52,7 +52,8 @@ _ADMIN2_RE = re.compile(
     re.IGNORECASE,
 )
 _ADMIN1_RE = re.compile(
-    r"\b(regions?|provinces|states|departments|governorates)\b",
+    r"\b(regions?|provinces|states|departments|governorates|"
+    r"(?:by|per|each|every)\s+(?:state|province|department|governorate))\b",
     re.IGNORECASE,
 )
 _LIST_RE = re.compile(
@@ -186,9 +187,12 @@ def compile_geo_grain(query: str, decomposition: dict[str, Any] | None) -> GeoGr
         return "africa"
     if geo_scope == "region":
         return "region"
-    # "Which districts in Malawi…" is scoped to one country but asked at district grain.
+    # "Which districts in Malawi…" or "all the regions in Nigeria" is scoped to one
+    # country but asked at district or state grain.
     if _ADMIN2_RE.search(q):
         return "admin2"
+    if _ADMIN1_RE.search(q):
+        return "admin1"
     if geo_scope == "multi_country":
         return "country"
     if geo_scope == "country":
@@ -199,10 +203,8 @@ def compile_geo_grain(query: str, decomposition: dict[str, Any] | None) -> GeoGr
         return "africa"
     if decomposition_has_africa_scope(dec) and is_continental_rank_query(q):
         return "africa"
-    if _ADMIN2_RE.search(q) or _LIST_RE.search(q):
+    if _LIST_RE.search(q):
         return "admin2"
-    if _ADMIN1_RE.search(q):
-        return "admin1"
     geo = dec.get("geography")
     if isinstance(geo, list) and len(geo) >= 2:
         return "country" if all(name_to_iso3(str(place)) for place in geo) else "region"
@@ -416,8 +418,9 @@ def compile_turn_contract(
         else []
     )
     time_spec = compile_time_spec(query, dec)
-    geo_grain = compile_geo_grain(query, dec)
     original = query if original_question is None else original_question
+    # The grain is the user's: a rewrite may add "by region where available" to a national question.
+    geo_grain = compile_geo_grain(original, dec)
     requested = explicit_measure_ids(query)
     if original != query:
         requested = list(dict.fromkeys([*requested, *explicit_measure_ids(original)]))

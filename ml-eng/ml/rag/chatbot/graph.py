@@ -30,6 +30,7 @@ from ml.rag.chatbot.active_request import (
     resolved_request_text,
 )
 from ml.rag.chatbot.africa_rank import plan_africa_production_rank
+from ml.rag.chatbot.analytical_intent import asks_for_practice
 from ml.rag.chatbot.agri_measure_ontology import (
     MEASURES,
     MeasureHit,
@@ -85,6 +86,7 @@ from ml.rag.chatbot.composer import (
 from ml.rag.chatbot.context_diversity import diversify_context_pack
 from ml.rag.chatbot.corpus_catalog import (
     CORPUS_CATALOG,
+    GUIDANCE_CORPORA,
     CorpusSelection,
     comparison_document_corpora,
     formation_doc_kinds,
@@ -226,6 +228,7 @@ from ml.rag.observability import (
     build_rag_invoke_config,
     observed_span,
     run_with_tracing_context,
+    set_span_output,
     trace_elapsed_ms,
     update_current_span_metadata,
 )
@@ -289,6 +292,26 @@ def _strict_compare_filters(dec: dict[str, Any]) -> bool:
 def _chunk_metadata(item: dict[str, Any]) -> dict[str, Any]:
     raw = item.get("metadata")
     return raw if isinstance(raw, dict) else {}
+
+
+_OTA_SECTION_LABELS = {
+    "insight_text": "[OTA Insight]",
+    "metric_text": "[OTA Metric]",
+    "recommendation_text": "[OTA Recommendation]",
+}
+
+
+def _ota_section_label(text: str, meta: dict[str, Any]) -> str:
+    """The section the chunk itself came from.
+
+    Every OTA chunk also carries its record's other sections in full, so their
+    presence says nothing about this chunk. Its own section field holds exactly its text.
+    """
+    lane = str(meta.get("semantic_lane") or "")
+    if lane not in _OTA_SECTION_LABELS:
+        body = text.strip()
+        lane = next((name for name in _OTA_SECTION_LABELS if str(meta.get(name) or "").strip() == body), "insight_text")
+    return _OTA_SECTION_LABELS[lane]
 
 
 def _post_filter_geography(items: list[dict[str, Any]], countries: list[str]) -> list[dict[str, Any]]:
@@ -1107,6 +1130,9 @@ def node_decompose(state: RAGGraphState) -> RAGGraphState:
             if sources["qdrant"]["reason"] == "document_content_requested":
                 turn.job = "brief"
                 task_mode = "research"
+            elif sources["qdrant"]["reason"] == "practice_guidance":
+                turn.job = "brief"
+                task_mode = "chat"
             elif turn.job == "clarify" or not turn.documents:
                 turn.job = "brief"
             turn.serve_status = "served"
@@ -1877,11 +1903,14 @@ def node_parallel_retrieve(state: RAGGraphState) -> RAGGraphState:
             boosts=dict(selection.boosts),
             rationale=f"{selection.rationale}|explicit_document_requirements",
         )
-    indicator_context = sources is not None and sources["qdrant"]["reason"] == "indicator_context"
-    if indicator_context:
-        selection = CorpusSelection(
-            ["ota", "public_reports", "news"], boosts=selection.boosts, rationale="indicator_context",
-        )
+    document_reason = sources["qdrant"]["reason"] if sources is not None else ""
+    if document_reason == "practice_guidance":
+        selection = CorpusSelection(list(GUIDANCE_CORPORA), boosts=selection.boosts, rationale="practice_guidance")
+    elif document_reason == "indicator_context":
+        corpora = ["ota", "public_reports", "news"]
+        if asks_for_practice(str(state.get("query") or "")):
+            corpora = list(dict.fromkeys([*corpora, *GUIDANCE_CORPORA]))
+        selection = CorpusSelection(corpora, boosts=selection.boosts, rationale="indicator_context")
     active = set(selection.active)
     boosts = selection.boosts
 
@@ -1948,7 +1977,8 @@ def node_parallel_retrieve(state: RAGGraphState) -> RAGGraphState:
     vector_t0 = time.perf_counter()
     deadline = vector_t0 + corpus_timeout
     retrievers = {key: fn for key, fn in retrievers.items() if key in active}
-    if not (indicator_context or scoped_comparison) and _use_legacy_research_collection():
+    pinned = document_reason in ("indicator_context", "practice_guidance") or scoped_comparison
+    if not pinned and _use_legacy_research_collection():
         retrievers["legacy_research"] = _retrieve_legacy_research
     for key, fn in retrievers.items():
         if corpus_timeout == 0:
@@ -2147,7 +2177,8 @@ def _build_bq_sql_plan(
     if sp and sp.classes:
         # The turn's requirements, not the decomposer's first guess, say which measure to bind.
         measures = list(dict.fromkeys(fact.measure_id for fact in turn.facts))
-        engine_facets = {**dec, "primary_measures": measures} if measures else dec
+        engine_facets = {**dec, "primary_measures": measures} if measures else dict(dec)
+        engine_facets["geo_grain"] = turn.geo_grain
         engine_results = run_class_engines(q, supervisor_plan=sp, facets=engine_facets)
         plan = engine_results_to_bq_plan(engine_results, rationale=sp.rationale)
         plan["supervisor_plan"] = sp.to_dict()
@@ -2877,12 +2908,7 @@ def node_merge(state: RAGGraphState) -> RAGGraphState:
         for item in state.get("vector_ota_results") or []:
             text = item.get("content") or ""
             meta = _chunk_metadata(item)
-            if meta.get("recommendation_text") or "recommendation" in str(meta.get("doc_kind") or "").lower():
-                label = "[OTA Recommendation]"
-            elif meta.get("metric_text") or "metric" in str(meta.get("doc_kind") or "").lower():
-                label = "[OTA Metric]"
-            else:
-                label = "[OTA Insight]"
+            label = _ota_section_label(text, meta)
             other_merged.append(
                 {
                     "content": f"{label} {text}",
@@ -4224,9 +4250,12 @@ _RARR_MIN_REVISE_S = 1.0
 
 
 def _timed_draft(**kw: Any) -> tuple[str, float]:
-    started = time.perf_counter()
-    text = rarr.draft_answer(**kw)
-    return text, round((time.perf_counter() - started) * 1000.0, 1)
+    with observed_span("rarr_draft", input_data={"query": str(kw.get("query") or "")[:200]}) as span:
+        started = time.perf_counter()
+        text = rarr.draft_answer(**kw)
+        ms = round((time.perf_counter() - started) * 1000.0, 1)
+        set_span_output(span, {"draft_chars": len(text), "draft_ms": ms, "draft_preview": text[:500]})
+    return text, ms
 
 
 def _draft_and_retrieve(
@@ -4251,9 +4280,17 @@ def _draft_and_retrieve(
             recent_turns=recent if isinstance(recent, list) else None,
             reference_date=reference_date,
         )
-        started = time.perf_counter()
-        out = dict(graph.invoke(initial, config=cfg))
-        stages["graph_ms"] = round((time.perf_counter() - started) * 1000.0, 1)
+        with observed_span("rarr_retrieve") as span:
+            started = time.perf_counter()
+            out = dict(graph.invoke(initial, config=cfg))
+            stages["graph_ms"] = round((time.perf_counter() - started) * 1000.0, 1)
+            set_span_output(span, {
+                "graph_ms": stages["graph_ms"],
+                "answer_outcome": out.get("answer_outcome"),
+                "task_mode": out.get("task_mode"),
+                "evidence_items": len(out.get("reranked_context") or []),
+                "verified_tables": bool(out.get("verified_tables")),
+            })
         # Meta, product, social and language-help routes answer without retrieval and keep
         # their answer; the unused draft finishes in the background. A clarify route would
         # leave the user without an answer, so RARR answers it from the draft instead.
@@ -4276,6 +4313,21 @@ def _draft_and_retrieve(
 
 
 def _run_rarr(
+    query: str,
+    graph: Any,
+    initial: RAGGraphState,
+    cfg: Any,
+    timeout: float,
+    kwargs: dict[str, Any],
+) -> dict[str, Any]:
+    """One Langfuse span per request; each RARR step below it has its own child span."""
+    with observed_span("rarr", input_data={"query": str(query)[:200]}) as span:
+        out = _rarr_steps(query, graph, initial, cfg, timeout, kwargs)
+        set_span_output(span, rarr.trace_summary(out.get("rarr")))
+    return out
+
+
+def _rarr_steps(
     query: str,
     graph: Any,
     initial: RAGGraphState,

@@ -1,0 +1,39 @@
+@prefix ot: <urn:opentrace:reasoning:> .
+@prefix ex: <urn:opentrace:example:> .
+@prefix unit: <urn:opentrace:unit:> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Synthetic practice fixture: two invented extension guides, not real publications.
+ex:extensionService a ot:Organisation ; skos:prefLabel "Synthetic extension service"@en .
+ex:researchInstitute a ot:Organisation ; skos:prefLabel "Synthetic research institute"@en .
+ex:guideA a ot:GuidanceSource ; skos:prefLabel "Synthetic maize guide"@en ;
+    ot:publisher ex:extensionService ; ot:issued "2019"^^xsd:gYear ; ot:edition "2" ; ot:reviewStatus ot:Reviewed .
+ex:guideB a ot:GuidanceSource ; skos:prefLabel "Synthetic pest guide"@en ;
+    ot:publisher ex:researchInstitute ; ot:issued "2021"^^xsd:gYear ; ot:reviewStatus ot:Reviewed .
+
+<urn:opentrace:entity:OT:CROP:maize> a ot:Commodity ; skos:notation "OT:CROP:maize" ; skos:prefLabel "maize"@en .
+ex:highlands a ot:AgroEcologicalZone ; skos:prefLabel "Humid highlands"@en .
+ex:drylands a ot:AgroEcologicalZone ; skos:prefLabel "Semi-arid lowlands"@en .
+ex:planting a ot:GrowthStage ; skos:prefLabel "At planting"@en .
+ex:whorl a ot:GrowthStage ; skos:prefLabel "Whorl stage"@en .
+
+ex:basalFertiliser a ot:Practice ; ot:practiceKind ot:FertiliserApplication ;
+    ot:subject <urn:opentrace:entity:OT:CROP:maize> ; ot:source ex:guideA ; ot:riskClass ot:Unregulated ;
+    ot:agroEcologicalZone ex:highlands ; ot:growthStage ex:planting ; ot:step ex:basalStep .
+ex:basalStep a ot:PracticeStep ; ot:stepOrder "1"^^xsd:positiveInteger ;
+    ot:instruction "Place DAP in the planting hole and cover it with soil before placing the seed." ;
+    ot:quantity ex:basalDose .
+ex:basalDose a ot:Quantity ; ot:numericValue "50"^^xsd:decimal ; ot:unit unit:kg ; ot:basis unit:ha .
+
+ex:armywormControl a ot:Practice ; ot:practiceKind ot:PestControl ;
+    ot:subject <urn:opentrace:entity:OT:CROP:maize> ; ot:source ex:guideB ; ot:riskClass ot:RegulatedPesticide ;
+    ot:caveat "Use only a product registered for fall armyworm on maize, at the rate on its label." ;
+    ot:growthStage ex:whorl ; ot:step ex:scoutStep, ex:sprayStep .
+ex:scoutStep a ot:PracticeStep ; ot:stepOrder "1"^^xsd:positiveInteger ;
+    ot:instruction "Scout 20 plants across the field each week." .
+ex:sprayStep a ot:PracticeStep ; ot:stepOrder "2"^^xsd:positiveInteger ;
+    ot:instruction "Spray into the whorl when more than one in five plants shows fresh damage." .
+
+ex:basalClaim a ot:Claim ; ot:claimType ot:Guidance ; ot:supportedBy ex:basalFertiliser ;
+    ot:agroEcologicalZone ex:highlands .

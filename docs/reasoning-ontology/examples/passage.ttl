@@ -1,0 +1,32 @@
+@prefix ot: <urn:opentrace:reasoning:> .
+@prefix ex: <urn:opentrace:example:> .
+@prefix ind: <urn:opentrace:indicator:> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Synthetic document evidence: an invented annual crop report, not a real publication.
+# The 2023 edition, published in March 2023, describes the 2022 season.
+ex:reportSource a ot:Source ; skos:prefLabel "Synthetic crop report series"@en .
+ex:report2023 a ot:Document ; skos:prefLabel "Synthetic crop report"@en ;
+    ot:source ex:reportSource ; ot:documentKind ot:ReportDocument ;
+    ot:issued "2023-03-15"^^xsd:date ; ot:edition "2023" .
+ex:report2024 a ot:Document ; skos:prefLabel "Synthetic crop report"@en ;
+    ot:source ex:reportSource ; ot:documentKind ot:ReportDocument ;
+    ot:issued "2024-03-20"^^xsd:date ; ot:edition "2024" .
+
+ex:gregorian a skos:Concept .
+ex:year2022 a ot:Period ; ot:start "2022-01-01"^^xsd:date ;
+    ot:endExclusive "2023-01-01"^^xsd:date ; ot:calendar ex:gregorian .
+ex:year2023 a ot:Period ; ot:start "2023-01-01"^^xsd:date ;
+    ot:endExclusive "2024-01-01"^^xsd:date ; ot:calendar ex:gregorian .
+ex:longRains2022 a ot:Period ; ot:start "2022-03-01"^^xsd:date ;
+    ot:endExclusive "2022-09-01"^^xsd:date ; ot:calendar ex:gregorian .
+ex:KEN a ot:Place ; skos:prefLabel "Kenya"@en ; ot:iso2 "KE" ; ot:iso3 "KEN" ; ot:placeKind ot:CountryOrTerritory .
+
+ex:productionPassage a ot:Passage ; ot:document ex:report2023 ;
+    ot:text "Maize production in 2022 fell to 3.0 million tonnes after a poor long-rains season; harvested area was not surveyed." ;
+    ot:observationPeriod ex:year2022 ; ot:placeScope ex:KEN ;
+    ot:statesAbout ind:production_quantity ; ot:mentions ind:harvested_area .
+
+ex:productionClaim a ot:Claim ; ot:claimType ot:Reported ; ot:supportedBy ex:productionPassage ;
+    ot:about ind:production_quantity ; ot:period ex:year2022 ; ot:edition "2023" .

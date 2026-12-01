@@ -74,7 +74,7 @@ tables:
       - Month must be calendar 1-12
     sql_generation_hints:
       - JOIN dim_market for market names; dim_geography for country labels
-      - Prefer agg_prices_country_month for country monthly rollups
+      - Group by unit and currency, and count distinct market_key, when averaging across markets
 
   fct_trade:
     indicator_classes: [FVC]
@@ -105,7 +105,7 @@ tables:
       - Filter scenario_name for outlook vs current
       - JOIN dim_classification for phase labels
     sql_generation_hints:
-      - Prefer agg_food_security_monthly for national monthly rollups
+      - Sum population only within one scenario_name; never sum or average classification phase codes
 
   fct_food_balance:
     indicator_classes: [FS, FVC]
@@ -284,20 +284,6 @@ tables:
         - {table: dim_geography, on: [geography_key], how: LEFT}
         - {table: dim_household, on: [household_key], how: LEFT}
 
-  agg_prices_country_month:
-    indicator_classes: [PRC]
-    semantic_role:
-      primary_domain: prices
-      supports: [prices, market_price, PRC]
-    business_questions_supported:
-      - What is the national monthly price for a crop?
-    filtering_guidance:
-      - Prefer for country-month price rollups over market-level fct_prices
-      - Do not blend price_source rows in one SUM/AVG
-      - Filter country_iso3 + year/month; JOIN dim_product for crop labels
-    sql_generation_hints:
-      - Filter price_source first when comparing FEWS/WFP/FAOSTAT
-      - LEFT JOIN dim_geography / dim_product on spine keys
 
   fct_emissions:
     indicator_classes: [ENV]
@@ -372,15 +358,6 @@ tables:
       - National emissions panel — prefer for country-year GHG rollups
       - Filter country_iso3 + year; do not invent element labels
 
-  agg_food_security_country_month:
-    indicator_classes: [FS]
-    semantic_role:
-      primary_domain: food_security
-      supports: [food_security, ipc, FS]
-    filtering_guidance:
-      - FS companion to agg_food_security_monthly — country-month IPC rollups
-      - Filter measure_type; do not blend population vs classification
-
   fct_forestry:
     indicator_classes: [ENV]
     semantic_role:
@@ -389,14 +366,6 @@ tables:
     filtering_guidance:
       - Filter item/element via spine — not product_key
       - JOIN dim_item / dim_element for labels; never invent forestry item literals
-
-  agg_food_security_monthly:
-    indicator_classes: [FS]
-    semantic_role:
-      primary_domain: food_security
-      supports: [food_security, ipc, FS]
-    filtering_guidance:
-      - Country monthly IPC rollups; filter measure_type
 
   dim_geography:
     indicator_classes: []

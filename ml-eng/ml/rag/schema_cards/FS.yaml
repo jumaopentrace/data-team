@@ -7,8 +7,6 @@ tables:
   - fct_household
   - fct_humanitarian
   - fct_food_balance
-  - agg_food_security_monthly
-  - agg_food_security_country_month
 joins_when_needed:
   - dim_classification
   - dim_scenario
@@ -32,15 +30,10 @@ default_measures:
     - value
   outlook:
     - value
-coverage:
-  agg_food_security_monthly:
-    country_iso3:
-      - MLI
-      - ZWE
-      - CAF
+coverage: {}
 hard_rules:
-  - If geo not in monthly agg coverage use fct_food_security
   - measure_type population vs classification
+  - Population in Phase 3+ is summed within one scenario_name; phase codes are never summed or averaged
 columns:
   measure_type:
     role: filter_enum

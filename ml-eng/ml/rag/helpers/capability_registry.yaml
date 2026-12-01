@@ -52,6 +52,49 @@ entries:
     max_geo_level: national
     contract_sql_only: true
 
+  # FEWS NET states and districts (FNID units): production, area and yield by season.
+  - measure: production
+    geo_grain: admin1
+    time_grain: year
+    table: fct_yield
+    max_geo_level: sub_national
+    contract_sql_only: true
+
+  - measure: production
+    geo_grain: admin2
+    time_grain: year
+    table: fct_yield
+    max_geo_level: sub_national
+    contract_sql_only: true
+
+  - measure: yield
+    geo_grain: admin1
+    time_grain: year
+    table: fct_yield
+    max_geo_level: sub_national
+    contract_sql_only: true
+
+  - measure: yield
+    geo_grain: admin2
+    time_grain: year
+    table: fct_yield
+    max_geo_level: sub_national
+    contract_sql_only: true
+
+  - measure: area_harvested
+    geo_grain: admin1
+    time_grain: year
+    table: fct_yield
+    max_geo_level: sub_national
+    contract_sql_only: true
+
+  - measure: area_harvested
+    geo_grain: admin2
+    time_grain: year
+    table: fct_yield
+    max_geo_level: sub_national
+    contract_sql_only: true
+
   - measure: yield
     geo_grain: country
     time_grain: season
@@ -115,7 +158,15 @@ entries:
     time_grain: season
     table: fct_food_security
     template: mart_food_security_snapshot
-    max_geo_level: sub_national
+    max_geo_level: national
+    contract_sql_only: true
+
+  - measure: food_security_ipc
+    geo_grain: country
+    time_grain: latest
+    table: fct_food_security
+    template: mart_food_security_snapshot
+    max_geo_level: national
     contract_sql_only: true
 
   - measure: employment_share
@@ -227,13 +278,10 @@ entries:
 table_operations:
   agg_emissions_country_year: &all_ops
     supported: [lookup, latest, series, compare, rank, categorical]
-  agg_food_security_country_month: *all_ops
-  agg_food_security_monthly: *all_ops
   agg_hdi_latest:
     supported: [lookup, latest, compare, rank, categorical]
     unsupported:
       series: holds only the latest HDI year per country; use fct_hdi for trends
-  agg_prices_country_month: *all_ops
   agg_production_annual: *all_ops
   agg_production_country_year: *all_ops
   agg_production_country_season: *all_ops

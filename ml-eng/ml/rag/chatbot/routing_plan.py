@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Literal, TypedDict
 
 from ml.rag.chatbot.agri_measure_ontology import MEASURES, MeasureHit, entity_is_measure_noise
-from ml.rag.chatbot.analytical_intent import is_analytical_query, is_document_lookup
+from ml.rag.chatbot.analytical_intent import is_analytical_query, is_document_lookup, is_practice_question
 from ml.rag.chatbot.class_corpus_policy import corpora_for_classes
 from ml.rag.chatbot.class_supervisor import SupervisorPlan
 from ml.rag.chatbot.intent_bundles import MatchedBundle
@@ -37,6 +37,15 @@ def select_sources(
     turn: TurnContract, *, query: str, decomposition: dict[str, Any], task_mode: str,
 ) -> SourceSelection:
     """Choose source legs and retain why each requirement can or cannot run."""
+    if is_practice_question(query):
+        return {
+            "bigquery": {"selected": False, "reason": "practice_guidance", "requirements": []},
+            "qdrant": {
+                "selected": True,
+                "reason": "practice_guidance",
+                "requirements": [{"requirement": query, "selected": True, "reason": "practice_guidance"}],
+            },
+        }
     document_lookup = is_document_lookup(query)
     analytical = task_mode == "analytical" or is_analytical_query(query, decomposition)
     structured = (

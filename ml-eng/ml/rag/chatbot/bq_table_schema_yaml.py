@@ -272,13 +272,58 @@ _DIM_LABEL_COL = {
 }
 
 
+def label_only_columns(table_id: str) -> frozenset[str]:
+    """Columns that restate another dimension, so they never select a measure."""
+    raw = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("label_only_columns") or []
+    return frozenset(str(col).strip().lower() for col in raw if str(col).strip())
+
+
+def additive_columns(table_id: str) -> frozenset[str]:
+    """Measures that sum across disjoint rows (YAML ``additive_columns``)."""
+    raw = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("additive_columns") or []
+    return frozenset(str(col).strip().lower() for col in raw if str(col).strip())
+
+
+def series_columns(table_id: str) -> frozenset[str]:
+    """Columns whose values are separate series, such as IPC scenarios (YAML ``series_columns``).
+
+    An additive measure is summed within one value of each: grouped, partitioned or filtered.
+    """
+    raw = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("series_columns") or []
+    return frozenset(str(col).strip().lower() for col in raw if str(col).strip())
+
+
+def measure_conditions(table_id: str) -> dict[str, tuple[str, str]]:
+    """Measure → (column, value) filter under which it is a quantity (YAML ``measure_conditions``).
+
+    Other rows of that column hold category codes, such as IPC phase numbers.
+    """
+    raw = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("measure_conditions") or {}
+    return {
+        str(col).strip().lower(): (str(parts[0]).strip().lower(), str(parts[1]).strip())
+        for col, parts in raw.items()
+        if isinstance(parts, list) and len(parts) == 2
+    }
+
+
+def ratio_columns(table_id: str) -> dict[str, tuple[str, str]]:
+    """Ratio column → (numerator, denominator) it must be recomputed from (YAML ``ratio_columns``)."""
+    raw = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("ratio_columns") or {}
+    return {
+        str(col).strip().lower(): (str(parts[0]).strip().lower(), str(parts[1]).strip().lower())
+        for col, parts in raw.items()
+        if isinstance(parts, list) and len(parts) == 2
+    }
+
+
 def dim_label_joins(table_id: str) -> dict[str, tuple[str, str, str]]:
     """FK column → (dim table, dim key column, display label) from ``bind_spine``."""
     out: dict[str, tuple[str, str, str]] = {}
     for fk, ref in bind_spine_map(table_id).items():
         dim, filter_col = ref.split(".", 1)
         key = _FK_DIM_SELECT_COL.get((fk.lower(), dim.lower()), fk)
-        label = _DIM_LABEL_COL.get(dim.lower(), filter_col)
+        # A spine naming a label column (admin_1_name) keeps it; a code column gets the dim's label.
+        label = filter_col if filter_col.endswith("_name") else _DIM_LABEL_COL.get(dim.lower(), filter_col)
         out[fk] = (dim, key, label)
     return out
 
@@ -763,6 +808,20 @@ def measure_column_for(table_id: str, measure_ids: list[str] | None) -> str | No
     return next((str(declared[m]) for m in _primary_measure_ids(measure_ids) if m in declared), None)
 
 
+def requested_measure_ids(facets: dict[str, Any]) -> list[str]:
+    """Every measure the request names: its primary measures, then each fact requirement's."""
+    facts = facets.get("fact_requirements")
+    fact_ids = [item.get("measure_id") for item in facts if isinstance(item, dict)] if isinstance(facts, list) else []
+    primary = facets.get("primary_measures")
+    return list(dict.fromkeys(_primary_measure_ids([*(primary if isinstance(primary, list) else []), *fact_ids])))
+
+
+def measure_columns_for(table_id: str, measure_ids: list[str]) -> list[str]:
+    """The column the table declares for each requested measure it stores, in request order."""
+    declared = (load_mart_table_schema(table_id) or {}).get("measure_column_ids") or {}
+    return list(dict.fromkeys(str(declared[m]) for m in _primary_measure_ids(measure_ids) if m in declared))
+
+
 def matched_numeric_column(table_id: str, blob: str) -> str | None:
     """The one numeric column whose name or description the question names."""
     schema = load_mart_table_schema(table_id) or {}
@@ -948,7 +1007,12 @@ _GENERIC_SAMPLE_TOKENS = frozenset(
     }
 )
 # Speech that names the price or IPC slot, without pinning a sample the question never implied.
-_IMPLIED_DISCRIMINATOR_COLS = frozenset({"price_type", "measure_type"})
+_IMPLIED_DISCRIMINATOR_COLS = frozenset({"price_type", "measure_type", "scenario_name"})
+# IPC scenarios are separate series: a question that names none gets the observed
+# estimate, and one that asks for a projection gets the most likely outlook.
+_PROJECTION_QUERY_RE = re.compile(
+    r"\b(?:project\w*|outlook|forecast\w*|expected|will|next|coming|lean\s+season)\b", re.IGNORECASE,
+)
 _WORD_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
 _IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _YIELD_QUERY_RE = re.compile(r"\byields?\b", re.IGNORECASE)
@@ -2065,6 +2129,9 @@ def compile_measure_filters(
         stored = _stored_name_list(bare, col)
         if stored:
             samples_map[col] = stored
+    restated = label_only_columns(bare)
+    samples_map = {col: vals for col, vals in samples_map.items() if col.lower() not in restated}
+    col_names -= restated
     if not samples_map:
         return []
 
@@ -2169,6 +2236,12 @@ def compile_measure_filters(
         )
         if default:
             _add(col, default)
+    # A measure type with a single metric of its own fixes that metric (fct_food_security:
+    # population rows are all population_3+).
+    measure_type = next((val for col, val in out if col.lower() == "measure_type"), "")
+    typed = [m for m in samples_map.get("metric") or [] if measure_type and str(m).startswith(f"{measure_type}_")]
+    if "metric" in col_names and len(typed) == 1:
+        _add("metric", str(typed[0]))
     return out
 
 
@@ -2873,8 +2946,11 @@ def compile_table_bind_contract(
         provenance["spine_entities"] = "question"
 
     required_sql = " ".join(parts)
-    chosen_number = measure_column_for(bare, primary_measures) or matched_numeric_column(bare, mb or query)
-    measure_cols = [chosen_number] if chosen_number else (measure_columns_mart(bare) or measure_columns(bare))
+    # A request for production and yield fetches both columns, not only the first one named.
+    measure_cols = measure_columns_for(bare, requested_measure_ids(dec))
+    if not measure_cols:
+        chosen_number = matched_numeric_column(bare, mb or query)
+        measure_cols = [chosen_number] if chosen_number else (measure_columns_mart(bare) or measure_columns(bare))
     anti = _bind_anti_patterns(bare, geo_column=gcol, time_column=tcol)
     if card:
         for rule in card.get("hard_rules") or []:
@@ -3031,6 +3107,9 @@ def default_discriminator_value(
     matched = match_value_samples(q, sample_set)
     if matched:
         return matched[0]
+
+    if col_l == "scenario_name":
+        return _from_cands("Most Likely" if _PROJECTION_QUERY_RE.search(q) else "Current Situation")
 
     return None
 

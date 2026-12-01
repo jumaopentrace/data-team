@@ -338,7 +338,7 @@ def price_vocab_values(column: str) -> frozenset[str]:
 def price_sql_vocab_errors(sql: str) -> list[str]:
     """Literals in price SQL that the mart does not hold, and missing unit/currency labels."""
     errors: list[str] = []
-    table = "fct_prices" if "fct_prices" in sql else "agg_prices_country_month"
+    table = "fct_prices"
     samples = value_samples_for_table(table)
     for col in ("price_type", "price_source", "metric"):
         allowed = set(price_vocab_values(col)) or set(samples.get(col) or [])

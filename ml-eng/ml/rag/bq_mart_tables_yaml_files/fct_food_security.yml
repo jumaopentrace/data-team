@@ -4,6 +4,12 @@ source:
   layer: mart_dev
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: FNID × measure_type × month (FEWS)
+# Roles for validate_measure_aggregation. value is a population only on population rows;
+# classification rows hold IPC phase codes. Scenarios are separate series, never added.
+additive_columns: [value]
+series_columns: [scenario_name]
+measure_conditions:
+  value: [measure_type, population]
 entity_type: food_security
 columns:
 - name: food_security_key
@@ -342,7 +348,7 @@ indicator_families:
 - id: ipc_classification
   filters: measure_type='classification'
 sql_generation_hints:
-- Prefer agg_food_security_monthly for national monthly rollups
+- Sum population only within one scenario_name; never sum or average classification phase codes
 bind_spine:
   geography_key: dim_geography.country_iso3
   source_key: dim_source.organisation_name

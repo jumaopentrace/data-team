@@ -103,7 +103,7 @@ def test_coffee_price_outlook_plans_structured_price_companion() -> None:
     results = run_class_engines(q, supervisor_plan=sp, facets=dec)
     price = next(result for result in results if result.class_code == "PRC")
     assert price.status == "planned", price.caveats
-    assert price.table_id == "agg_prices_country_month"
+    assert price.table_id == "fct_prices"
     assert "Coffee" in price.value_hits["product_name"]
 
 
@@ -114,7 +114,7 @@ def test_generic_engine_fs_picks_food_security_table() -> None:
     facets = {"geography": ["Ethiopia"], "time_start": "2020-01-01", "time_end": "2024-12-31"}
     result = GenericEngine("FS").run_plan(q, facets=facets, card=None)
     assert result.status == "planned", result.caveats
-    assert result.table_id == "agg_food_security_country_month"
+    assert result.table_id == "fct_food_security"
     assert result.bind_contract is not None
 
 

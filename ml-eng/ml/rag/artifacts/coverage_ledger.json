@@ -1,6 +1,6 @@
 {
- "built_at": "2026-11-27T22:34:07.018692+00:00",
- "snapshot_hash": "75d8a923ad88facb",
+ "built_at": "2026-11-30T20:29:44.791699+00:00",
+ "snapshot_hash": "eb5bc4a11fea16b7",
  "coverage_built_at": "2026-11-12T23:28:45.519083+00:00",
  "classes": {
   "AH": {
@@ -115,8 +115,6 @@
   "FS": {
    "name": "Food security and nutrition",
    "serving_tables": [
-    "agg_food_security_country_month",
-    "agg_food_security_monthly",
     "fct_food_balance",
     "fct_food_security",
     "fct_household",
@@ -124,8 +122,6 @@
    ],
    "default_table": "fct_food_security",
    "card_tables": [
-    "agg_food_security_country_month",
-    "agg_food_security_monthly",
     "fct_food_balance",
     "fct_food_security",
     "fct_household",
@@ -238,12 +234,10 @@
   "PRC": {
    "name": "Prices and markets",
    "serving_tables": [
-    "agg_prices_country_month",
     "fct_prices"
    ],
    "default_table": "fct_prices",
    "card_tables": [
-    "agg_prices_country_month",
     "dim_geography",
     "dim_market",
     "dim_product",
@@ -592,10 +586,8 @@
    "readiness": "integration_verified"
   },
   "agg_food_security_country_month": {
-   "disposition": "serving",
-   "classes": [
-    "FS"
-   ],
+   "disposition": "unsupported",
+   "classes": [],
    "lineage_parent": "fct_food_security",
    "grain": "Country \u00d7 measure_type \u00d7 month \u00d7 source",
    "column_roles": {
@@ -615,50 +607,12 @@
     "unit_count": "measure",
     "loaded_at": "lineage"
    },
-   "operations": {
-    "lookup": {
-     "supported": true,
-     "reason": ""
-    },
-    "latest": {
-     "supported": true,
-     "reason": ""
-    },
-    "series": {
-     "supported": true,
-     "reason": ""
-    },
-    "compare": {
-     "supported": true,
-     "reason": ""
-    },
-    "rank": {
-     "supported": true,
-     "reason": ""
-    },
-    "categorical": {
-     "supported": true,
-     "reason": ""
-    }
-   },
-   "coverage": {
-    "source": "agg_food_security_country_month",
-    "members": 24,
-    "min_year": 2016,
-    "max_year": 2026
-   },
-   "probe": {
-    "ok": true,
-    "error": "",
-    "sql": "SELECT f.value, f.pct_phase3_avg, f.pct_phase4_avg, f.pct_phase5_avg, f.year, f.month, f.country_name, f.measure_type, d0.organisation_name, d1.country_name FROM (SELECT value_sum AS value, pct_phase3_avg, pct_phase4_avg, pct_phase5_avg, year, month, country_name, measure_type, source_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.agg_food_security_country_month` WHERE country_name = 'Kenya' AND year = 2020 ORDER BY month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key ORDER BY f.month DESC"
-   },
-   "readiness": "integration_verified"
+   "reason": "no indicator class lists or labels this table",
+   "readiness": "discovered"
   },
   "agg_food_security_monthly": {
-   "disposition": "serving",
-   "classes": [
-    "FS"
-   ],
+   "disposition": "unsupported",
+   "classes": [],
    "lineage_parent": "fct_food_security",
    "grain": "agg food security monthly",
    "column_roles": {
@@ -666,10 +620,10 @@
     "country_code": "filter",
     "country_name": "geo",
     "time_key": "time",
-    "classification_key": "excluded",
+    "classification_key": "key",
     "phase_name": "filter",
     "phase_number": "measure",
-    "scenario_key": "excluded",
+    "scenario_key": "key",
     "scenario_name": "filter",
     "record_count": "attribute",
     "total_population_affected": "measure",
@@ -678,44 +632,8 @@
     "avg_pct_phase4": "measure",
     "avg_pct_phase5": "measure"
    },
-   "operations": {
-    "lookup": {
-     "supported": true,
-     "reason": ""
-    },
-    "latest": {
-     "supported": true,
-     "reason": ""
-    },
-    "series": {
-     "supported": true,
-     "reason": ""
-    },
-    "compare": {
-     "supported": true,
-     "reason": ""
-    },
-    "rank": {
-     "supported": true,
-     "reason": ""
-    },
-    "categorical": {
-     "supported": true,
-     "reason": ""
-    }
-   },
-   "coverage": {
-    "source": "agg_food_security_monthly",
-    "members": 3,
-    "min_year": 2016,
-    "max_year": 2024
-   },
-   "probe": {
-    "ok": true,
-    "error": "",
-    "sql": "SELECT f.value, f.total_population_affected, f.avg_population_affected, f.avg_pct_phase3, f.country_name, f.phase_name, f.scenario_name, d0.country_name, d1.phase_code, d2.scenario_code, d3.month_name FROM (SELECT phase_number AS value, total_population_affected, avg_population_affected, avg_pct_phase3, time_key, country_name, phase_name, scenario_name, geo_key, classification_key, scenario_key FROM `opentrace-prod-5ga4.mart_dev.agg_food_security_monthly` WHERE country_name = 'Kenya' AND (time_key = 2020 OR time_key IN (SELECT time_key FROM `opentrace-prod-5ga4.mart_dev.dim_time` WHERE year = 2020)) LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geo_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_classification` AS d1 ON d1.classification_key = f.classification_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_scenario` AS d2 ON d2.scenario_key = f.scenario_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_time` AS d3 ON d3.time_key = f.time_key"
-   },
-   "readiness": "integration_verified"
+   "reason": "no indicator class lists or labels this table",
+   "readiness": "discovered"
   },
   "agg_forestry_country_year": {
    "disposition": "serving",
@@ -835,10 +753,8 @@
    "readiness": "integration_verified"
   },
   "agg_prices_country_month": {
-   "disposition": "serving",
-   "classes": [
-    "PRC"
-   ],
+   "disposition": "unsupported",
+   "classes": [],
    "lineage_parent": "fct_prices",
    "grain": "Country \u00d7 product \u00d7 month \u00d7 source",
    "column_roles": {
@@ -846,7 +762,7 @@
     "geography_key": "geo",
     "date_key": "time",
     "country_name": "geo",
-    "product_key": "excluded",
+    "product_key": "key",
     "price_type": "filter",
     "price_source": "filter",
     "source_key": "lineage",
@@ -857,44 +773,8 @@
     "market_count": "measure",
     "loaded_at": "lineage"
    },
-   "operations": {
-    "lookup": {
-     "supported": true,
-     "reason": ""
-    },
-    "latest": {
-     "supported": true,
-     "reason": ""
-    },
-    "series": {
-     "supported": true,
-     "reason": ""
-    },
-    "compare": {
-     "supported": true,
-     "reason": ""
-    },
-    "rank": {
-     "supported": true,
-     "reason": ""
-    },
-    "categorical": {
-     "supported": true,
-     "reason": ""
-    }
-   },
-   "coverage": {
-    "source": "agg_prices_country_month",
-    "members": 57,
-    "min_year": 1960,
-    "max_year": 2026
-   },
-   "probe": {
-    "ok": true,
-    "error": "",
-    "sql": "SELECT f.value, f.common_unit_price_avg, f.market_count, f.year, f.month, f.country_name, f.price_source, d0.product_name, d1.organisation_name, d2.country_name FROM (SELECT price_avg AS value, common_unit_price_avg, market_count, year, month, country_name, price_source, product_key, source_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.agg_prices_country_month` WHERE country_name = 'Kenya' AND year = 2020 AND price_type = 'Value' ORDER BY month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key ORDER BY f.month DESC"
-   },
-   "readiness": "integration_verified"
+   "reason": "no indicator class lists or labels this table",
+   "readiness": "discovered"
   },
   "agg_production_annual": {
    "disposition": "serving",
@@ -2709,7 +2589,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.measure_type, f.metric, f.scenario_name, f.unit, d0.country_name, d1.phase_code FROM (SELECT value, year, month, as_of_date, as_of_date_basis, measure_type, metric, scenario_name, unit, geography_key, classification_key FROM `opentrace-prod-5ga4.mart_dev.fct_food_security` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_classification` AS d1 ON d1.classification_key = f.classification_key ORDER BY f.as_of_date DESC, f.month DESC"
+    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.measure_type, f.metric, f.scenario_name, f.unit, d0.country_name, d1.phase_code FROM (SELECT value, year, month, as_of_date, as_of_date_basis, measure_type, metric, scenario_name, unit, geography_key, classification_key FROM `opentrace-prod-5ga4.mart_dev.fct_food_security` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' AND scenario_name = 'Current Situation' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_classification` AS d1 ON d1.classification_key = f.classification_key ORDER BY f.as_of_date DESC, f.month DESC"
    },
    "readiness": "integration_verified"
   },
@@ -3808,7 +3688,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.metric, f.price_source, f.currency, f.unit, d0.product_name, d1.organisation_name, d2.market_name, d3.unit_code, d4.country_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, metric, price_source, currency, unit, product_key, source_key, market_key, unit_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_prices` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' AND price_type = 'Value' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_market` AS d2 ON d2.market_key = f.market_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_unit` AS d3 ON d3.unit_key = f.unit_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d4 ON d4.geography_key = f.geography_key ORDER BY f.as_of_date DESC, f.month DESC"
+    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.metric, f.price_type, f.price_source, f.currency, f.unit, d0.product_name, d1.organisation_name, d2.market_name, d3.unit_code, d4.country_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, metric, price_type, price_source, currency, unit, product_key, source_key, market_key, unit_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_prices` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' AND price_type = 'Value' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_market` AS d2 ON d2.market_key = f.market_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_unit` AS d3 ON d3.unit_key = f.unit_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d4 ON d4.geography_key = f.geography_key ORDER BY f.as_of_date DESC, f.month DESC"
    },
    "readiness": "integration_verified"
   },
@@ -4491,7 +4371,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.area_unit, f.production_unit, f.yield_unit, d0.product_name, d1.organisation_name, d2.season_name, d3.country_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, country_iso3, metric, area_unit, production_unit, yield_unit, product_key, source_key, season_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_yield` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_season` AS d2 ON d2.season_key = f.season_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d3 ON d3.geography_key = f.geography_key ORDER BY f.as_of_date DESC, f.month DESC"
+    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.area_unit, f.production_unit, f.yield_unit, d0.admin_1_name, d1.product_name, d2.organisation_name, d3.season_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, country_iso3, metric, area_unit, production_unit, yield_unit, geography_key, product_key, source_key, season_key FROM `opentrace-prod-5ga4.mart_dev.fct_yield` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d1 ON d1.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d2 ON d2.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_season` AS d3 ON d3.season_key = f.season_key ORDER BY f.as_of_date DESC, f.month DESC"
    },
    "readiness": "integration_verified"
   },

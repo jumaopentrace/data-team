@@ -15,6 +15,7 @@ from typing import Any
 
 from ml.rag.chatbot.acf_metadata import project_bq_row_acf
 from ml.rag.chatbot.agri_measure_ontology import get_measure
+from ml.rag.chatbot.capability_registry import measure_serving_tables
 from ml.rag.chatbot.bq_byte_budget import hint_max_bytes, truncate_utf8
 from ml.rag.chatbot.bq_sql_patterns import try_sql_patterns
 from ml.rag.chatbot.bq_sql_templates import try_sql_template
@@ -27,6 +28,7 @@ from ml.rag.chatbot.bq_sql_validate import (
     referenced_mart_tables,
     sql_retry_enabled,
     validate_literals_against_value_map,
+    validate_measure_aggregation,
     validate_required_metric_filters,
     validate_semantic_coherence,
     validate_sql_column_allowlist,
@@ -216,8 +218,8 @@ Query patterns:
 Mart tables (use only tables in the Schema / table hints — examples):
 - Production: fct_production, agg_production_annual
 - Yield: fct_yield
-- Food security / IPC: fct_food_security, agg_food_security_monthly
-- Prices: fct_prices, agg_prices_country_month
+- Food security / IPC: fct_food_security
+- Prices: fct_prices
 - Trade: fct_trade
 - Climate: fct_climate
 - Employment/HDI: fct_employment, fct_hdi, fct_economics
@@ -932,6 +934,9 @@ class BQRetriever(BaseRetriever):
             col_err = validate_sql_column_allowlist(sql, selected_tables or None)
             if col_err:
                 return col_err
+            measure_err = validate_measure_aggregation(sql)
+            if measure_err:
+                return measure_err
             if trusted:
                 index_err = validate_sql_complete_index_literals(sql, selected_tables or None)
                 if index_err:
@@ -1359,7 +1364,8 @@ class BQRetriever(BaseRetriever):
             and not kwargs.get("sql") and kwargs.get("plan_source") != "turn_requirements"
         )
         if fact_scope and measure:
-            selected_tables.intersection_update(measure.candidate_tables)
+            # The registry adds grain-specific tables, such as FEWS NET states for production.
+            selected_tables.intersection_update({*measure.candidate_tables, *measure_serving_tables(measure.id)})
             if not selected_tables:
                 return [_bq_diagnostic_item(
                     status="no_valid_sql",
@@ -1516,7 +1522,7 @@ class BQRetriever(BaseRetriever):
                 if (bind := bind_contract_for_table(bind_contracts, table)) is not None
             } or None
 
-        price_tables = {"fct_prices", "agg_prices_country_month"}
+        price_tables = {"fct_prices"}
         price_turn = bool(selected_tables and set(selected_tables) & price_tables)
         if not engine_execute_only and not sql_queries and not explicit_sql:
             if planned_path:
@@ -1550,6 +1556,10 @@ class BQRetriever(BaseRetriever):
                                 shape_job = str(intent.get("shape") or "")
                     requirement_path = kwargs.get("plan_source") == "turn_requirements"
                     asked = None if requirement_path else requested_operation(query or "")
+                    if asked == "lookup" and shape_job in ("breakdown", "list"):
+                        # "All crops in every state" asks for the rows themselves: compare returns them
+                        # unaggregated, where a categorical rollup would average yields.
+                        asked = "compare"
                     bindings = (
                         list(bind_contracts.values()) if requirement_path else
                         [bind_contract_for_table(bind_contracts, tid) for tid in sorted(remaining_tables)]

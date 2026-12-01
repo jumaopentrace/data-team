@@ -11,6 +11,7 @@ from ml.rag.chatbot.bq_table_schema_yaml import (
     TableBindContract,
     column_description,
     discriminator_columns,
+    label_only_columns,
     load_mart_table_schema,
     measure_columns,
     table_source_meta,
@@ -94,7 +95,10 @@ _GEO_KEYS = (
     "fnid",
     "region",
 )
-_SUB_PLACE_KEYS = ("market_name", "admin_2", "admin_1", "geographic_unit_name")
+_SUB_PLACE_KEYS = ("market_name", "admin_2_name", "admin_2", "admin_1_name", "admin_1", "geographic_unit_name")
+_PRODUCT_KEYS = ("product_name", "item_name", "commodity")
+# dim_geography stores the string "none" for a level a place does not have.
+_ABSENT_LABELS = frozenset({"none", "null", "n/a"})
 _TIME_KEYS = (
     "year",
     "month",
@@ -172,10 +176,14 @@ def _raw_row_from_item(item: dict[str, Any]) -> dict[str, Any]:
 def _row_coherent_with_decomposition(
     raw: dict[str, Any],
     decomposition: dict[str, Any] | None,
+    table_id: str = "",
 ) -> bool:
     """Drop rows whose measure/geo/year contradict decomposition intent."""
     if not raw or not decomposition:
         return True
+    # A label-only column restates the source's label and says nothing about the measure:
+    # every fct_yield row carries metric "production_<crop>_yield", production rows included.
+    raw = {k: v for k, v in raw.items() if k not in label_only_columns(table_id)} if table_id else raw
 
     pm = [
         str(m).strip().lower()
@@ -251,7 +259,7 @@ def _sql_aliases(sql: str) -> list[str]:
 def _first_present(row: dict[str, Any], keys: tuple[str, ...]) -> str:
     for key in keys:
         val = _s(row.get(key))
-        if val:
+        if val and val.lower() not in _ABSENT_LABELS:
             return val
     return ""
 
@@ -274,9 +282,9 @@ def _measure_kind(table_id: str, row: dict[str, Any]) -> str:
         return "macro_gdp"
     if bare in ("fct_hdi",) or bare.endswith("_hdi") or "hdi" in bare:
         return "macro_hdi"
-    if bare in ("fct_food_security", "agg_food_security_monthly") or "fews_food_security" in bare:
+    if bare == "fct_food_security" or "fews_food_security" in bare:
         return "fews_food_security"
-    if bare in ("fct_prices", "agg_prices_country_month") or "market_prices" in bare or "vampire_prices" in bare:
+    if bare == "fct_prices" or "market_prices" in bare or "vampire_prices" in bare:
         return "fews_market_price"
     if bare == "fct_yield" or "yield_raw_data" in bare:
         return "subnational_yield"
@@ -314,16 +322,19 @@ def _element_measure_label(element: str) -> str:
 
 def _fews_measure_label(row: dict[str, Any]) -> str:
     mt = _s(row.get("measure_type")).lower()
+    scenario = _s(row.get("scenario_name"))
     if mt == "population":
         phase = _s(row.get("phase_name")) or _s(row.get("phase_code"))
-        if phase:
-            return f"Food-insecure population estimate ({phase})"
-        return "Food-insecure population estimate"
+        if not phase and _s(row.get("metric")).lower() == "population_3+":
+            phase = "IPC Phase 3+"
+        details = ", ".join(filter(None, (phase, scenario)))
+        return f"Food-insecure population estimate ({details})" if details else "Food-insecure population estimate"
     if mt == "classification":
         scale = _s(row.get("classification_scale"))
-        if scale:
-            return f"IPC area food-security classification ({scale})"
-        return "IPC area food-security classification"
+        details = ", ".join(filter(None, (scale, scenario)))
+        label = f"IPC area food-security classification ({details})" if details else "IPC area food-security classification"
+        # The value is a phase code: an ordinal category, not a quantity.
+        return label + "; the value is a phase number, not a quantity"
     return "FEWS NET food-security measure"
 
 
@@ -336,7 +347,19 @@ def _price_measure_label(row: dict[str, Any]) -> str:
         bits.append(f"for {product}")
     if market:
         bits.append(f"at {market}")
+    elif (markets := _market_count(row)) > 1:
+        # The template averages every reporting market with equal weight; say so.
+        bits.append(f"(unweighted mean of {markets} markets)")
+    elif markets == 1:
+        bits.append("(1 market)")
     return " ".join(bits)
+
+
+def _market_count(row: dict[str, Any]) -> int:
+    try:
+        return int(row.get("market_count") or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _resolve_unit(table_id: str, row: dict[str, Any], measure_col: str) -> str:
@@ -426,9 +449,9 @@ def _resolve_measure_label(
     element = _s(row.get("element"))
     if element:
         return _element_measure_label(element)
-    if bare in ("fct_food_security", "agg_food_security_monthly") or "fews_food_security" in bare:
+    if bare == "fct_food_security" or "fews_food_security" in bare:
         return _fews_measure_label(row)
-    if bare in ("fct_prices", "agg_prices_country_month") or "market_prices" in bare or "vampire_prices" in bare:
+    if bare == "fct_prices" or "market_prices" in bare or "vampire_prices" in bare:
         return _price_measure_label(row)
     if bare in ("fct_economics",) or "economics" in bare:
         if measure_col == "gdp_per_capita_ppp":
@@ -461,14 +484,14 @@ def _not_this_list(table_id: str, row: dict[str, Any], measure_col: str) -> list
         out.extend(["agricultural production volume", "crop yield", "food security IPC phase", "market retail price"])
     elif "hdi" in bare or bare in ("fct_hdi",) or measure_col == "hdi_value":
         out.extend(["agricultural production", "crop yield", "GDP", "market price"])
-    elif bare in ("fct_food_security", "agg_food_security_monthly") or "fews_food_security" in bare:
+    elif bare == "fct_food_security" or "fews_food_security" in bare:
         if mt == "population":
             out.extend(["crop production tonnes", "GDP", "retail market price", "IPC area classification map"])
         elif mt == "classification":
             out.extend(["population headcount", "crop production tonnes", "GDP", "market price"])
         else:
             out.extend(["crop production tonnes", "GDP"])
-    elif bare in ("fct_prices", "agg_prices_country_month") or "market_prices" in bare or "vampire_prices" in bare:
+    elif bare == "fct_prices" or "market_prices" in bare or "vampire_prices" in bare:
         out.extend(["production volume", "crop yield", "GDP", "food security phase population"])
     elif bare == "fct_yield" or "yield_raw_data" in bare:
         if measure_col == "yield":
@@ -506,6 +529,9 @@ def _pick_measure_column(
     for alias in aliases:
         if alias in row and row[alias] is not None:
             return alias, row[alias]
+    if _value_source_column(sql) and row.get("value") is not None:
+        # The compiler names its primary measure "value"; other measure columns ride beside it.
+        return "value", row["value"]
     for key in _RANK_VALUE_KEYS:
         if key in row and row[key] is not None:
             return key, row[key]
@@ -520,6 +546,19 @@ def _pick_measure_column(
         if isinstance(val, (int, float)):
             return key, val
     return "", None
+
+
+def _companion_measures(row: dict[str, Any], schema: dict[str, Any], *, primary: str) -> list[tuple[str, Any, str]]:
+    """Every other declared measure the row carries, as (measure, value, unit)."""
+    units = schema.get("column_units") if isinstance(schema.get("column_units"), dict) else {}
+    declared = schema.get("measure_column_ids") if isinstance(schema.get("measure_column_ids"), dict) else {}
+    names = {str(col): str(mid) for mid, col in declared.items()}
+    out = []
+    for col, unit in units.items():
+        if col == primary or row.get(col) is None:
+            continue
+        out.append((names.get(col, col).replace("_", " "), row[col], _s(unit)))
+    return out
 
 
 def resolve_row_semantics(
@@ -540,6 +579,7 @@ def resolve_row_semantics(
     column_units = schema.get("column_units")
     schema_unit = _s(column_units.get(source_column)) if isinstance(column_units, dict) else ""
     unit = schema_unit or _resolve_unit(bare, row, source_column or measure_col)
+    companions = _companion_measures(row, schema, primary=source_column or measure_col)
     sub_place = _first_present(row, _SUB_PLACE_KEYS)
     country = _first_present(row, ("country_name", "country", "country_iso3"))
     geo = ", ".join(p for p in (sub_place, country) if p) or _first_present(row, _GEO_KEYS)
@@ -562,6 +602,8 @@ def resolve_row_semantics(
         "measure_column": measure_col,
         "measure_label": measure_label,
         "measure_value": measure_val,
+        "companion_measures": companions,
+        "product": _first_present(row, _PRODUCT_KEYS),
         "discriminators": discriminators,
         "unit": unit,
         "geo": geo,
@@ -664,6 +706,9 @@ def format_row_prose(
         meta_bits.append(f"Time: {time_s}")
     if geo:
         meta_bits.append(f"Place: {geo}")
+    product = _s(semantics.get("product"))
+    if product:
+        meta_bits.append(f"Product: {product}")
     if meta_bits:
         lines.append(" | ".join(meta_bits))
     period = _s(semantics.get("period"))
@@ -680,6 +725,9 @@ def format_row_prose(
         formatted = _format_number(val)
         suffix = f" {unit}" if unit and unit not in formatted else ""
         lines.append(f"Value: {formatted}{suffix}")
+    for name, value, companion_unit in semantics.get("companion_measures") or []:
+        companion_suffix = f" {companion_unit}" if companion_unit else ""
+        lines.append(f"Same row, {name}: {_format_number(value)}{companion_suffix}")
 
     not_this = semantics.get("not_this") or []
     if not_this:
@@ -702,7 +750,8 @@ def format_row_prose(
 
 
 def _rank_label(row: dict[str, Any]) -> str:
-    return _first_present(row, _LABEL_KEYS) or "Unknown"
+    # The finest place on the row names it: state rows all share one country code.
+    return _first_present(row, _SUB_PLACE_KEYS) or _first_present(row, _LABEL_KEYS) or "Unknown"
 
 
 def _rank_value(row: dict[str, Any], *, table_id: str, sql: str) -> tuple[str, Any]:
@@ -1270,7 +1319,8 @@ def enrich_bq_results(
         kept: list[dict[str, Any]] = []
         for item in usable:
             raw = _raw_row_from_item(item)
-            if _row_coherent_with_decomposition(raw, item_scope(item)):
+            table_id = table_from_sql(_s((item.get("metadata") or {}).get("sql")))
+            if _row_coherent_with_decomposition(raw, item_scope(item), table_id):
                 kept.append(item)
             else:
                 diagnostics.append(
@@ -1311,10 +1361,80 @@ def enrich_bq_results(
         if consolidated:
             enriched.append(consolidated)
             continue
+        coverage = _result_coverage_item(group, table_id=table_id)
+        if coverage:
+            enriched.append(coverage)
+            group = _spread_across_products(group)
         for item in group:
             enriched.append(_enrich_single_item(item, table_id=table_id, decomposition=group_scope))
 
     return enriched
+
+
+# More rows than the prompt holds as separate items: the answer sees only some of them.
+_COVERAGE_ROW_THRESHOLD = 12
+_COVERAGE_DIMENSIONS = (
+    ("places", _SUB_PLACE_KEYS),
+    ("products", _PRODUCT_KEYS),
+    ("seasons", ("season_name",)),
+    ("years", ("year",)),
+)
+
+
+def _spread_across_products(group: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Interleave a large result's rows by product, so the rows that fit cover many crops.
+
+    SQL order (latest harvest first) would fill the answer with one crop. Crops grown in
+    the most places come first; within a crop, the highest value leads.
+    """
+    def value(item: dict[str, Any]) -> float:
+        try:
+            return float(_raw_row_from_item(item).get("value"))
+        except (TypeError, ValueError):
+            return float("-inf")
+
+    by_product: dict[str, list[dict[str, Any]]] = {}
+    for item in group:
+        by_product.setdefault(_first_present(_raw_row_from_item(item), _PRODUCT_KEYS), []).append(item)
+    if len(by_product) < 2:
+        return group
+    queues = [sorted(items, key=value, reverse=True) for items in sorted(by_product.values(), key=len, reverse=True)]
+    spread: list[dict[str, Any]] = []
+    for depth in range(max(len(queue) for queue in queues)):
+        spread.extend(queue[depth] for queue in queues if depth < len(queue))
+    return spread
+
+
+def _result_coverage_item(group: list[dict[str, Any]], *, table_id: str) -> dict[str, Any] | None:
+    """What one large query returned in total, so a partial view is not read as missing data."""
+    if len(group) <= _COVERAGE_ROW_THRESHOLD:
+        return None
+    first_meta = group[0].get("metadata") or {}
+    if first_meta.get("price_report") or first_meta.get("requirement_id"):
+        # These rows bypass the context item limit, so every one reaches the answer.
+        return None
+    rows = [_raw_row_from_item(item) for item in group]
+    parts = []
+    for name, keys in _COVERAGE_DIMENSIONS:
+        values = sorted({_first_present(row, keys) for row in rows} - {""})
+        if len(values) > 1:
+            parts.append(f"{len(values)} {name} ({', '.join(values)})")
+    if not parts:
+        return None
+    # The country is named: a state that shares a country's name (Niger) is not another country.
+    countries = sorted({_first_present(row, ("country_name", "country", "country_iso3")) for row in rows} - {""})
+    scope = f" for {', '.join(countries)}" if countries else ""
+    # Provenance only: no row's value, so the summary is never scored as one of the rows.
+    first = group[0].get("metadata") or {}
+    meta = {key: first[key] for key in ("sql", "sql_source", "organisation_name", "source_name") if key in first}
+    meta.update(bq_enrichment="result_coverage", row_count=len(rows), table_id=table_id)
+    content = (
+        f"{_public_source_label(table_id, meta) or _BQ_PUBLIC_LABEL} — result coverage\n"
+        f"This query{scope} returned {len(rows)} rows covering " + "; ".join(parts) + ".\n"
+        "Only some of these rows appear below as separate entries. The others exist in the warehouse: "
+        "a crop or place missing below is not missing from the data."
+    )
+    return {"content": content, "source": "bigquery", "metadata": meta}
 
 
 __all__ = [

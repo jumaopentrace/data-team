@@ -4,6 +4,8 @@ FAOSTAT stores no "food" total, and its aggregate items ("Cereals, primary",
 "Roots and Tubers, Total") carry CPC codes beginning with ``F``. Summing every item
 would count each crop twice, and livestock items mix units. A total therefore means
 primary crop output: products in CPC division 01, in tonnes, for one year.
+Totals, shares and leaders are computed within one source: different sources are
+separate series and are never added together.
 """
 from __future__ import annotations
 
@@ -36,7 +38,7 @@ def _crop_rows(products: list[str], year: int | None) -> str:
                else "p.cpcv2 LIKE \"'01%\"")
     return (
         f"crops AS (SELECT f.country_iso3, f.country_name, f.year, p.product_name, f.production_qty, "
-        f"s.organisation_name FROM {fact} AS f JOIN {product} AS p ON p.product_key = f.product_key "
+        f"f.source_key, s.organisation_name FROM {fact} AS f JOIN {product} AS p ON p.product_key = f.product_key "
         f"LEFT JOIN {source} AS s ON s.source_key = f.source_key "
         f"WHERE {members} AND f.year = {year_sql} AND f.production_qty > 0)"
     )
@@ -46,7 +48,8 @@ def total_ranking_sql(year: int | None) -> str:
     return (
         f"WITH {_crop_rows([], year)} SELECT country_iso3, country_name, year, organisation_name, "
         f"{string_literal('Total ' + TOTAL_DEFINITION)} AS indicator, SUM(production_qty) AS value, 't' AS unit, "
-        f"COUNT(DISTINCT product_name) AS crop_count FROM crops GROUP BY 1, 2, 3, 4 "
+        f"COUNT(DISTINCT product_name) AS crop_count FROM crops GROUP BY country_iso3, country_name, year, "
+        f"source_key, organisation_name "
         f"ORDER BY value DESC LIMIT {COUNTRIES_SHOWN}"
     )
 
@@ -54,12 +57,13 @@ def total_ranking_sql(year: int | None) -> str:
 def crop_leaders_sql(year: int | None) -> str:
     """The leading country for each of the continent's largest crops, with its share of Africa."""
     return (
-        f"WITH {_crop_rows([], year)}, top_crops AS (SELECT product_name, SUM(production_qty) AS africa_total "
-        f"FROM crops GROUP BY 1 ORDER BY africa_total DESC LIMIT {CROPS_SHOWN}) "
+        f"WITH {_crop_rows([], year)}, top_crops AS (SELECT product_name, source_key, "
+        f"SUM(production_qty) AS africa_total FROM crops GROUP BY product_name, source_key "
+        f"ORDER BY africa_total DESC LIMIT {CROPS_SHOWN}) "
         f"SELECT c.product_name, c.country_iso3, c.country_name, c.year, c.organisation_name, "
         f"c.production_qty AS value, 't' AS unit, ROUND(c.production_qty / t.africa_total * 100, 1) AS africa_share_pct "
-        f"FROM crops AS c JOIN top_crops AS t ON t.product_name = c.product_name "
-        f"QUALIFY ROW_NUMBER() OVER (PARTITION BY c.product_name ORDER BY c.production_qty DESC) = 1 "
+        f"FROM crops AS c JOIN top_crops AS t ON t.product_name = c.product_name AND t.source_key = c.source_key "
+        f"QUALIFY ROW_NUMBER() OVER (PARTITION BY c.product_name, c.source_key ORDER BY c.production_qty DESC) = 1 "
         f"ORDER BY t.africa_total DESC"
     )
 
@@ -69,8 +73,9 @@ def named_crop_ranking_sql(products: list[str], year: int | None) -> str:
     return (
         f"WITH {_crop_rows(products, year)} SELECT product_name, country_iso3, country_name, year, "
         f"organisation_name, production_qty AS value, 't' AS unit, "
-        f"ROUND(production_qty / SUM(production_qty) OVER (PARTITION BY product_name) * 100, 1) AS africa_share_pct "
-        f"FROM crops QUALIFY ROW_NUMBER() OVER (PARTITION BY product_name ORDER BY production_qty DESC) "
+        f"ROUND(production_qty / SUM(production_qty) OVER (PARTITION BY product_name, source_key) * 100, 1) "
+        f"AS africa_share_pct FROM crops "
+        f"QUALIFY ROW_NUMBER() OVER (PARTITION BY product_name, source_key ORDER BY production_qty DESC) "
         f"<= {COUNTRIES_SHOWN} ORDER BY product_name, value DESC"
     )
 

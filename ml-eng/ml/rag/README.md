@@ -361,7 +361,8 @@ Set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, and `LANGFUSE_BASE_URL=https:/
 | Evidence | `citations` (post-generate attach; Path B ACF scored on cited sources, `acf_status=scored`) |
 | Retrieval | `retrieval.qdrant`, `retrieval.bq_tables`, `retrieval.bq`, `retrieval.bq.nl2sql`, `retrieval.web` |
 | Rerank / embed | `rerank` (mode/model/top score), `embedding.query` (dense + sparse) |
-| LLM | `llm_chat_complete` generations with `purpose` (`decompose`, `bq.nl2sql`, `generate`, `generate_meta`, `generate_product`) |
+| RARR (`answer_mode=rarr`) | `rarr` (outcome: status, skip reason, timings, revise attempts, score, coverage) with children `rarr_draft`, `rarr_retrieve`, `rarr_revise` → `rarr_evidence`, `rarr_revise_attempt` (one per try), `rarr_checks` (attributions dropped, doses unmarked, statements verified), `rarr_score` |
+| LLM | `llm_chat_complete` generations with `purpose` (`decompose`, `bq.nl2sql`, `generate`, `generate_meta`, `generate_product`, `rarr_draft`, `rarr_revise`) |
 
 Root metadata includes corpus counts, `empty_retrieval`, BQ soft-fail flags, `web_fallback_status`, and boolean scores when those flags are true. Tags: `session_id`, optional `user_id`, `plan_type`, `category`, `env:*`, `release:*`, `route:*`.
 

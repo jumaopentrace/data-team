@@ -63,11 +63,6 @@ SURROGATE_KEY_COLS = frozenset(c for c in MEASURE_DISCRIMINATOR_COLS if c.endswi
     }
 )
 
-DIM_LABEL_BACKFILL: dict[tuple[str, str], tuple[str, str]] = {
-    ("agg_food_security_monthly", "phase_name"): ("dim_classification", "phase_name"),
-    ("agg_food_security_monthly", "scenario_name"): ("dim_scenario", "scenario_name"),
-}
-
 # Dim label columns that do not end in _name/_code/_type but are speech→literal filters.
 FILTER_LABEL_COLS = frozenset(
     {
@@ -380,31 +375,17 @@ def ensure_bind_contract_fields(table_id: str, payload: dict[str, Any]) -> dict[
     return out
 
 
-def backfill_from_dim(table_id: str, col: str) -> list[str] | None:
-    spec = DIM_LABEL_BACKFILL.get((table_id, col))
-    if not spec:
-        return None
-    dim_table, dim_col = spec
-    dim = load_mart_yaml(dim_table)
-    samples = dim.get(f"{dim_col}_value_samples")
-    if isinstance(samples, list) and samples:
-        return [str(s) for s in samples if str(s).strip()]
-    return None
-
-
 __all__ = [
     "YAML_DIR",
     "MEASURE_DISCRIMINATOR_COLS",
     "TIME_DIM_COLS",
     "MEASURE_NUMERIC_COLS",
     "SURROGATE_KEY_COLS",
-    "DIM_LABEL_BACKFILL",
     "FILTER_LABEL_COLS",
     "BIND_SPINE_FK_MAP",
     "BIND_DIM_EXPOSE",
     "ContractTier",
     "all_mart_table_ids",
-    "backfill_from_dim",
     "column_names",
     "default_bind_spine",
     "dim_expose_columns",
