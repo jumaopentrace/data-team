@@ -105,7 +105,15 @@ def _is_e5_model(model_id: str) -> bool:
     return "e5" in (model_id or "").lower()
 
 
+def _is_qwen_model(model_id: str) -> bool:
+    low = (model_id or "").lower()
+    return "qwen" in low and "embed" in low
+
+
 def _prefix_texts(texts: list[str], *, model_id: str, is_query: bool) -> list[str]:
+    if _is_qwen_model(model_id):
+        # The Qwen instruct prefix is applied server-side by qwen_embed_service.
+        return texts
     if not _is_e5_model(model_id):
         return texts
     prefix = "query: " if is_query else "passage: "
@@ -119,7 +127,12 @@ def _embed_texts_for_indexing(
     mode: str,
     is_query: bool = False,
 ) -> list[list[float]]:
-    return _embed_texts(_prefix_texts(texts, model_id=model_id, is_query=is_query), model_id=model_id, mode=mode)
+    return _embed_texts(
+        _prefix_texts(texts, model_id=model_id, is_query=is_query),
+        model_id=model_id,
+        mode=mode,
+        is_query=is_query,
+    )
 
 
 def _get_qdrant_config() -> tuple[str, str, str, float]:
@@ -211,7 +224,12 @@ def _resolve_embed_backend(mode: str) -> str:
     return "fastembed"
 
 
-def _embed_texts(texts: list[str], *, model_id: str, mode: str) -> list[list[float]]:
+def _embed_texts(texts: list[str], *, model_id: str, mode: str, is_query: bool = False) -> list[list[float]]:
+    if _is_qwen_model(model_id):
+        from ml.rag.qwen_embed_client import embed_dense_texts_qwen
+
+        return embed_dense_texts_qwen(texts, is_query=is_query)
+
     backend = _resolve_embed_backend(mode)
     if backend == "fastembed":
         from ml.rag.dense_embeddings import embed_dense_texts

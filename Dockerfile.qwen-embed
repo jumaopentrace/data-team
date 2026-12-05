@@ -1,0 +1,45 @@
+# Standalone Qwen3-Embedding-0.6B embedding microservice (query-time dense embeddings).
+# Runs as its own Railway service so rag-api (Dockerfile.railway) stays torch-free.
+# rag-api calls this over HTTP via RAG_QWEN_EMBED_URL (ml.rag.qwen_embed_client).
+#
+# Build from the repo root (Railway Root Directory empty, Dockerfile Path /Dockerfile.qwen-embed --
+# NOT ml-eng, so this service never picks up ml-eng/railway.toml's dockerfilePath override,
+# which is meant for the rag-api service):
+#   docker build -f Dockerfile.qwen-embed -t opentrace-qwen-embed:latest .
+#
+# Required on rag-api once this is deployed:
+#   RAG_QWEN_EMBED_URL=http://<this-service>.railway.internal:8000
+#   RAG_QWEN_EMBED_API_KEY=<same value as QWEN_EMBED_API_KEY below, if set>
+#   RAG_EMBEDDING_MODEL_NEWS / RAG_EMBEDDING_MODEL_RESEARCH = Qwen/Qwen3-Embedding-0.6B
+#   RAG_QDRANT_VECTOR_SIZE_NEWS / RAG_QDRANT_VECTOR_SIZE_RESEARCH = 768
+#   QDRANT_COLLECTION_* pointed at the new *_main collections
+#
+# Optional env vars on this service:
+#   QWEN_EMBED_MODEL_ID (default Qwen/Qwen3-Embedding-0.6B)
+#   QWEN_EMBED_MODEL_REVISION (default 97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3)
+#   QWEN_EMBED_DIM (default 768)
+#   QWEN_EMBED_API_KEY (shared secret rag-api must send as X-API-Key)
+
+FROM python:3.11-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# CPU-only torch wheel: avoids the multi-GB CUDA build, which Railway doesn't use anyway.
+RUN pip install --no-cache-dir "torch>=2.4.0" --index-url https://download.pytorch.org/whl/cpu \
+    && pip install --no-cache-dir \
+        "transformers>=4.44,<5" \
+        "fastapi>=0.110" \
+        "uvicorn[standard]>=0.29" \
+        "pydantic>=2"
+
+COPY ml-eng/ml/rag/qwen_embed_service ./ml/rag/qwen_embed_service
+
+ENV PYTHONPATH=/app
+ENV PYTHONUNBUFFERED=1
+ENV PORT=8000
+
+CMD ["sh", "-c", "uvicorn ml.rag.qwen_embed_service.app:app --host 0.0.0.0 --port ${PORT:-8000}"]
