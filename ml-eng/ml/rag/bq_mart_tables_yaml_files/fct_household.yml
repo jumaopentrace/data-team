@@ -5,6 +5,8 @@ source:
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Household survey snapshot
 entity_type: household
+# ILRI household survey: scores, shares of control and diversity counts are per household and do not add.
+intensive_columns: [fies_score, food_self_sufficiency, gender_male_control, gender_female_control, gender_male_youth_control, gender_female_youth_control, crop_diversity, livestock_diversity, hh_size_mae]
 columns:
 - name: household_fact_key
   type: STRING

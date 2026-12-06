@@ -10,6 +10,7 @@ from __future__ import annotations
 from datetime import date
 
 from ml.rag.chatbot.generation_prompt import _build_prompt, _current_date_block
+from ml.rag.chatbot.time_resolver import utc_today
 
 
 def _system_message(messages: list[dict[str, str]]) -> str:
@@ -33,7 +34,7 @@ def test_date_block_warns_against_prior_year_as_current() -> None:
 
 def test_date_block_defaults_to_today() -> None:
     block = _current_date_block()
-    assert date.today().isoformat() in block
+    assert utc_today().isoformat() in block
 
 
 def test_build_prompt_injects_pinned_date_into_system_message() -> None:
@@ -51,7 +52,7 @@ def test_build_prompt_injects_date_without_explicit_reference() -> None:
     messages = _build_prompt("maize production in Kenya", "Context block")
     system = _system_message(messages)
     assert "CURRENT DATE" in system
-    assert date.today().isoformat() in system
+    assert utc_today().isoformat() in system
 
 
 def test_date_block_precedes_evidence_rules() -> None:

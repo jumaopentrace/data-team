@@ -36,7 +36,9 @@ def scope_prompt_block() -> str:
     return (
         f"topic_scope must be EXACTLY one of: {', '.join(SCOPE_ALLOWED)}\n"
         "  - agriculture: African agriculture and food systems, including anything in the OpenTrace "
-        "catalogue below and any crop, livestock, fisheries or forestry value chain. An agricultural "
+        "catalogue below and any crop, livestock, fisheries or forestry value chain. A country's greenhouse "
+        "gas emissions (methane, nitrous oxide, CO2 equivalent) are agriculture even when no farming word is "
+        "used, since agriculture and land use are their main African source. An agricultural "
         "question asked in a creative format (for example as a poem) is agriculture.\n"
         "  - economy: the African economy, society or governance with no agricultural subject, for example "
         "inflation, exchange rates, GDP, jobs, budgets, elections or national leaders.\n"

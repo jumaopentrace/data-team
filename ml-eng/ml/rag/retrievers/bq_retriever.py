@@ -226,7 +226,8 @@ Mart tables (use only tables in the Schema / table hints — examples):
 """
 
 # Bare identifier `country` → `country_iso3` when SQL targets mart production facts.
-_BARE_COUNTRY_IDENT_RE = re.compile(r"(?<![A-Za-z0-9_])country(?![A-Za-z0-9_])", re.IGNORECASE)
+# String literals are matched first so a value such as geo_level = 'country' is left alone.
+_BARE_COUNTRY_IDENT_RE = re.compile(r"'(?:''|[^'])*'|(?<![A-Za-z0-9_])country(?![A-Za-z0-9_])", re.IGNORECASE)
 _MART_PRODUCTION_IN_SQL_RE = re.compile(r"fct_production|agg_production", re.IGNORECASE)
 
 # Forbidden SQL tokens (case-insensitive) for safety
@@ -517,7 +518,7 @@ def _rewrite_faostat_country_ident(sql: str) -> str:
     """Map bare ``country`` → ``country_iso3`` when SQL references mart production tables."""
     if not sql or not _MART_PRODUCTION_IN_SQL_RE.search(sql):
         return sql
-    return _BARE_COUNTRY_IDENT_RE.sub("country_iso3", sql)
+    return _BARE_COUNTRY_IDENT_RE.sub(lambda m: m.group() if m.group().startswith("'") else "country_iso3", sql)
 
 
 def _validate_sql(sql: str, allowed_dataset_ids: set[str], default_limit: int) -> str | None:

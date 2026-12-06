@@ -2,6 +2,19 @@
 
 {# Physical production only — area harvested + production qty from long-form element rows. #}
 
+with physical as (
+    select
+        geography_key,
+        product_key,
+        year,
+        source_key,
+        area_harvested,
+        -- Tonnes only: eggs also report Production in '1000 No', which is never added to tonnes.
+        case when production_unit = 't' then production_qty end as production_qty
+    from {{ ref('fct_production') }}
+    where production_grain = 'physical'
+)
+
 select
     to_hex(md5(
         coalesce(g.geography_key, '') || '|' ||
@@ -23,10 +36,9 @@ select
     safe_divide(sum(p.production_qty), sum(p.area_harvested)) as yield_recomputed,
     count(*) as row_count,
     current_timestamp() as loaded_at
-from {{ ref('fct_production') }} p
+from physical p
 left join {{ ref('dim_geography') }} g
     on g.geography_key = p.geography_key
-where p.production_grain = 'physical'
 group by
     g.geography_key,
     g.country_iso3,

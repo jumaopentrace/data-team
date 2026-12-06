@@ -32,7 +32,7 @@ preflight:
       - ml-eng/ml/rag/chatbot/bind_planning.py
       - ml-eng/ml/rag/chatbot/compile_sql_from_bind.py
       - ml-eng/ml/rag/chatbot/bq_table_schema_yaml.py
-    gap: Roles are declared for the production tables (agg_production_country_year, fct_yield) and fct_food_security (additive value, scenario series, population-only quantity); other tables follow domain by domain (plan slice A4). The price and food-security rollups are not served.
+    gap: Roles are declared for the production tables (agg_production_country_year, fct_yield), fct_food_security (additive value, scenario series, population-only quantity) and the ECON, GYI and DEM tables (fct_employment, fct_economics, fct_gender_inclusion, fct_population_dynamics; value adds only in count, area or money units, with sex, measurement form, industry and factor as series), fct_climate (intensive value, metric and geo level as series, latitude and longitude as places of the point rows) and, from A4 step 6, the input, emissions, food balance, trade, forestry, machinery, investment, humanitarian, soil, vegetation, air quality, household and animal health tables. Every served fact table now declares roles except fct_prices, which the national price template groups itself, and fct_insurance, which has no numeric measure. The price, food-security, employment, economics and forestry rollups and fct_land_use, fct_fertilizer and fct_pesticide are not served.
   - step: Validate observations before numerical operations.
     modules:
       - ml-eng/ml/rag/chatbot/bq_sql_validate.py
@@ -74,13 +74,15 @@ operations:
     modules:
       - ml-eng/ml/rag/chatbot/evidence_requirements.py
       - ml-eng/ml/rag/chatbot/price_list_answer.py
-    gap: Price and other non-production comparisons are not yet held to a shared period (plan slice A4).
+      - ml-eng/ml/rag/chatbot/acf_metadata.py
+      - ml-eng/ml/rag/chatbot/bq_context_enrich.py
+    gap: Price and other non-production comparisons are not yet held to a shared period (plan slice A4). Sources that report the same cell are listed side by side with the gap (bq_context_enrich source comparison); no served cell has two sources yet.
   aggregate:
     modules:
       - ml-eng/ml/rag/chatbot/africa_rank.py
       - ml-eng/ml/rag/chatbot/bq_sql_validate.py
       - ml-eng/ml/rag/chatbot/compile_sql_from_bind.py
-    gap: Ratio, cross-source and zero-fill checks cover only tables that declare measure roles (plan slice A4).
+    gap: Ratio, share, series, stock, intensive, area-weight, cross-source and zero-fill checks cover only tables that declare measure roles (plan slice A4). FAOSTAT items are series wherever a total sits beside its components (series_columns, with a CPC leaf filter for primary crops), and fct_trade elements are series, so an index is never added to a quantity nor an import to an export; FEWS NET border flows carry direction in trade_flow, which is not a declared series. fct_air_quality sensors have no place weights. The rainfall rule (sum time intervals at a fixed place) has no table to apply to, because the Mart holds no rainfall series; area weights are checked as present, not as correct for the grid. A share is rejected when summed or averaged; the checker does not verify that a recomputed share pairs the right numerator and denominator rows.
   derive_yield:
     modules:
       - data-eng/dbt/models/mart_dev/aggregates/agg_production_country_year.sql

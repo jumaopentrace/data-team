@@ -12,6 +12,8 @@ def test_the_decomposer_is_given_the_whole_catalogue() -> None:
     assert sum(len(cat["indicators"]) for cat in categories) == 214
     prompt = format_decompose_system_prompt()
     assert "topic_scope must be EXACTLY one of: agriculture, economy, out_of_scope" in prompt
+    # "What are Kenya's methane emissions?" was refused: the dashboard lists only emissions per hectare.
+    assert "greenhouse gas emissions (methane, nitrous oxide, CO2 equivalent) are agriculture" in prompt
     for cat in categories:
         assert cat["name"] in prompt
         assert all(indicator in prompt for indicator in cat["indicators"])

@@ -1,5 +1,7 @@
 table_name: opentrace-prod-5ga4.mart_dev.fct_fertilizer
-description: fct fertilizer
+description: >-
+  fct fertilizer. Not served: 90 of its 405 rows repeat another row exactly (315 distinct keys), so
+  a sum double counts, and no row has a unit. Fertilizer use comes from fct_land_inputs.
 source:
   layer: mart_dev
 profiled_at: '2026-09-05T16:30:41.711672+00:00'

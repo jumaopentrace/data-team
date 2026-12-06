@@ -56,6 +56,8 @@ _TIME_GRAIN = (
     "as_of_date",
 )
 _FINE_GRAIN = ("as_of_date", "month")
+# Mart contract columns ACF reads to score a row by its own source, tier and place.
+_ACF_SOURCE_COLUMNS = ("tier", "data_level", "source_id", "place_scope")
 ROW_BUDGET = 60
 # Series and comparisons fetch the complete shape; one row over the budget signals result_too_large.
 RESULT_ROW_BUDGET = 500
@@ -348,6 +350,11 @@ def compile_sql_from_bind(
         for dim in breakdown or []:
             if dim.lower() in names:
                 _append_columns(select_list, [dim.lower()])
+    if contract.member_column.lower() in names:
+        _append_columns(select_list, [contract.member_column.lower()])
+    if kind not in ("rank", "breakdown"):
+        # Grouped shapes aggregate across sources, so their rows carry no single source.
+        _append_columns(select_list, [col for col in _ACF_SOURCE_COLUMNS if col in names])
 
     open_grain = _grain_is_open(grain, filtered, series=series or kind in ("rank", "compare", "region", "breakdown"))
     if kind == "rank":
@@ -371,6 +378,8 @@ def compile_sql_from_bind(
         cap = max(1, int(limit or 1))
         if open_grain:
             cap = max(cap, _OPEN_GRAIN_POINT_ROWS)
+        # One point per requested member: a lookup for women and men returns both.
+        cap = max(cap, len(contract.member_literals))
 
     group_sql = ""
     grouped: list[str] = []

@@ -43,7 +43,7 @@ def test_summing_or_averaging_yield_is_rejected_with_the_fix(sql: str) -> None:
     [
         f"SELECT COALESCE(production_qty, 0) AS q FROM {_AGG}",
         f"SELECT IFNULL(area_harvested, 0.0) AS a FROM {_FNID}",
-        f"SELECT country_name, source_key, COALESCE(SUM(production_qty), 0) AS q FROM {_AGG} GROUP BY 1, 2",
+        f"SELECT country_name, source_key, COALESCE(SUM(production_qty), 0) AS q FROM {_AGG} WHERE product_key = 'm' GROUP BY 1, 2",
     ],
 )
 def test_zero_filling_a_measure_is_rejected(sql: str) -> None:
@@ -54,9 +54,9 @@ def test_zero_filling_a_measure_is_rejected(sql: str) -> None:
 @pytest.mark.parametrize(
     "sql",
     [
-        f"SELECT country_name, source_key, {_RATIO_OF_SUMS} AS y FROM {_AGG} GROUP BY 1, 2",
+        f"SELECT country_name, source_key, {_RATIO_OF_SUMS} AS y FROM {_AGG} WHERE product_key = 'm' GROUP BY 1, 2",
         f"SELECT country_name, MAX(yield_recomputed) AS y FROM {_AGG} GROUP BY 1",
-        f"SELECT COALESCE(country_name, 'Unknown') AS c, SUM(production_qty) AS q FROM {_AGG} WHERE source_key = 3 GROUP BY 1",
+        f"SELECT COALESCE(country_name, 'Unknown') AS c, SUM(production_qty) AS q FROM {_AGG} WHERE source_key = 3 AND product_key = 'm' GROUP BY 1",
         f"SELECT COALESCE(production_qty, area_harvested) AS q FROM {_AGG}",
         "SELECT AVG(value) AS avg_price FROM `p.mart_dev.fct_prices`",
     ],
@@ -82,9 +82,9 @@ def test_adding_a_measure_across_sources_is_rejected(sql: str) -> None:
 @pytest.mark.parametrize(
     "sql",
     [
-        f"SELECT country_name, source_key, SUM(production_qty) AS q FROM {_AGG} GROUP BY 1, 2",
+        f"SELECT country_name, source_key, SUM(production_qty) AS q FROM {_AGG} WHERE product_key = 'm' GROUP BY 1, 2",
         f"SELECT country_name, SUM(production_qty) OVER (PARTITION BY product_key, source_key) AS q FROM {_AGG}",
-        f"SELECT f.country_name, SUM(f.production_qty) AS q FROM {_AGG} AS f WHERE f.source_key = 7 GROUP BY 1",
+        f"SELECT f.country_name, SUM(f.production_qty) AS q FROM {_AGG} AS f WHERE f.source_key = 7 AND f.product_key = 'm' GROUP BY 1",
     ],
 )
 def test_sums_within_one_source_pass(sql: str) -> None:
@@ -131,3 +131,37 @@ def test_engine_sql_is_checked_too() -> None:
     )
     assert not ok
     assert _RATIO_OF_SUMS in err
+
+
+@pytest.mark.parametrize(
+    ("sql", "column"),
+    [
+        # Pesticides (total) sits beside its own classes; Grand Total beside every product.
+        ("SELECT SUM(value) FROM `p.mart_dev.fct_land_inputs` WHERE metric = 'use_or_cover_agricultural_use' "
+         "AND input_grain = 'use_or_cover' AND unit = 't' AND year = 2020 AND source_key = 'a'", "item_key"),
+        ("SELECT SUM(food_sum) FROM `p.mart_dev.agg_food_balance_country_year` WHERE year = 2020 AND source_key = 'a'", "product_key"),
+        ("SELECT SUM(production_qty) FROM `p.mart_dev.agg_production_country_year` WHERE source_key = 'a'", "product_key"),
+        ("SELECT SUM(f.production_qty) FROM `p.mart_dev.agg_production_country_year` AS f JOIN `p.mart_dev.dim_product` AS p "
+         "ON p.product_key = f.product_key WHERE p.cpcv2 LIKE \"'F%\" AND f.source_key = 'a'", "product_key"),
+    ],
+)
+def test_adding_a_faostat_total_to_its_parts_is_rejected(sql: str, column: str) -> None:
+    err = validate_measure_aggregation(sql)
+    assert err and f"across {column} values" in err, err
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT SUM(value) FROM `p.mart_dev.fct_land_inputs` WHERE metric = 'use_or_cover_agricultural_use' "
+        "AND input_grain = 'use_or_cover' AND unit = 't' AND year = 2020 AND source_key = 'a' "
+        "AND item_key IN (SELECT item_key FROM `p.mart_dev.dim_item` WHERE item_name = 'Pesticides (total)')",
+        "SELECT i.item_name, SUM(f.value) FROM `p.mart_dev.fct_land_inputs` AS f JOIN `p.mart_dev.dim_item` AS i "
+        "ON i.item_key = f.item_key WHERE f.metric = 'use_or_cover_agricultural_use' AND f.input_grain = 'use_or_cover' "
+        "AND f.unit = 't' AND f.source_key = 'a' GROUP BY i.item_name",
+        "SELECT SUM(f.production_qty) FROM `p.mart_dev.agg_production_country_year` AS f JOIN `p.mart_dev.dim_product` AS p "
+        "ON p.product_key = f.product_key WHERE p.cpcv2 LIKE \"'01%\" AND f.source_key = 'a'",
+    ],
+)
+def test_one_item_or_leaf_members_only_pass(sql: str) -> None:
+    assert validate_measure_aggregation(sql) is None

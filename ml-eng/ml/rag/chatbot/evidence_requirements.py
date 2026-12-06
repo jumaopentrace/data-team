@@ -13,7 +13,7 @@ from ml.rag.chatbot.bq_table_schema_yaml import (
     load_mart_table_schema,
     match_product_samples,
     measure_column_for,
-    product_group_prefix,
+    product_group_prefixes,
 )
 from ml.rag.chatbot.class_engine_runner import engine_results_to_bq_plan
 from ml.rag.chatbot.class_engines.shared import build_planned_engine_result
@@ -23,7 +23,7 @@ from ml.rag.chatbot.turn_contract import TurnContract, fact_scope
 _EMPLOYMENT_SHARE = re.compile(
     r"\b(?:agricultural employment share|agriculture['’]s (?:share|percentage|proportion) of (?:total )?employment|"
     r"(?:share|percentage|proportion) of (?:total )?"
-    r"employment (?:in|from) agriculture)\b",
+    r"employment (?:[^.?!;]{0,40}? )?(?:in|from) agriculture)\b",
     re.I,
 )
 _NATIONAL_AGGREGATE = "agg_production_country_year"
@@ -38,9 +38,11 @@ def is_fact_comparison(turn: TurnContract) -> bool:
 
 def _has_annual_fact_scope(turn: TurnContract) -> bool:
     scopes = [fact_scope(turn, fact) for fact in turn.facts]
+    # The employment-share binding carries women and men as separate series (fct_employment.sex).
+    breakdowns = {"product", "sex"} if all(fact.measure_id == "employment_share" for fact in turn.facts) else {"product"}
     return (
         turn.job not in ("help", "social", "clarify")
-        and turn.geo_grain == "country" and bool(scopes) and not (set(turn.breakdown) - {"product"})
+        and turn.geo_grain == "country" and bool(scopes) and not (set(turn.breakdown) - breakdowns)
         # Price observations have market/package/currency grain and use the
         # bounded price-series compiler, not the annual national-row compiler.
         and all(fact.measure_id != "market_price" for fact in turn.facts)
@@ -76,6 +78,10 @@ def plan_fact_requirements(
             # A broad domain or the word "population" does not request HDI.
             # Only an explicitly identified indicator may bind a macro series.
             continue
+        if spec.id == "livestock":
+            # Animal health, insurance and household tables are household or study grain.
+            # National head counts are livestock_population (FAOSTAT stocks).
+            continue
         if spec.id == "employment_share" and not _EMPLOYMENT_SHARE.search(query):
             continue
         # The national aggregate stores production (t), area harvested (ha) and yield (t/ha).
@@ -98,9 +104,11 @@ def plan_fact_requirements(
                 # "List all crops" requests members, not the dimension's one
                 # aggregate label "Crops" alongside its constituent products.
                 resolved_products = [label for label in resolved_products if label.casefold() not in ("crop", "crops")]
-            group_prefix = product_group_prefix(member_query) if spec.crop_required and not resolved_products else ""
-            discovery = bool(spec.crop_required and fact.enumerate_members and not resolved_products
-                             and (group_prefix or _OPEN_MEMBER_SCOPE.search(member_query)))
+            group_prefixes = product_group_prefixes(member_query) if spec.crop_required and not resolved_products else ()
+            # A named group (cereals, livestock) is answered by its members; FAOSTAT
+            # never sums different items into one figure.
+            discovery = bool(spec.crop_required and not resolved_products and (
+                group_prefixes or (fact.enumerate_members and _OPEN_MEMBER_SCOPE.search(member_query))))
             if spec.crop_required and not resolved_products and not discovery:
                 continue
             bind_query = f"{spec.id} quantities" if discovery else member_query
@@ -112,9 +120,10 @@ def plan_fact_requirements(
                     "geography": scope.geo, "entities": [] if discovery else scope.entities,
                     "entity_roles": {} if discovery else facets.get("entity_roles", {}),
                     "product_discovery": discovery,
-                    "product_group_prefix": group_prefix,
+                    "product_group_prefixes": list(group_prefixes),
                     "time_start": start, "time_end": end,
                     "time_windows": periods, "comparison_windows": periods,
+                    "breakdown": list(turn.breakdown),
                 },
                 card={}, iso_list=scope.geo, measure_id=fact.measure_id,
                 value_hits={"product_name": resolved_products} if spec.crop_required else None,
@@ -132,10 +141,11 @@ def plan_fact_requirements(
                 continue
             if spec.id == "food_security_ipc" and not {"metric", "scenario_name"} <= metric_columns:
                 continue
-            if spec.id in ("employment_share", "labour_productivity") and not {"indicator", "sex", "unit"} <= metric_columns:
+            sex_bound = "sex" in metric_columns or bind.get("member_column") == "sex"
+            if spec.id in ("employment_share", "labour_productivity") and not ({"indicator", "unit"} <= metric_columns and sex_bound):
                 continue
             bind["requirement_id"] = fact.key
-            bind["enumerate_members"] = fact.enumerate_members
+            bind["enumerate_members"] = fact.enumerate_members or discovery or bool(bind.get("member_column"))
             bind["member_selection"] = "discover" if discovery else "explicit"
             bind["request_scope"] = {
                 "question": question, "geography": scope.geo, "entities": scope.entities,
@@ -165,6 +175,10 @@ def _usable_observation(raw: dict[str, Any], bind: dict[str, Any]) -> bool:
     for column, expected in bind.get("measure_filters", []):
         if column in raw and str(raw[column]).strip().casefold() != str(expected).strip().casefold():
             return False
+    if (member_column := bind.get("member_column")) and str(raw.get(member_column) or "").strip().casefold() not in {
+        str(v).strip().casefold() for v in bind.get("member_literals") or []
+    }:
+        return False
     product = bind.get("product_column")
     products = bind.get("product_literals") or []
     label = raw.get("product_name")
@@ -206,7 +220,9 @@ def _bound_observation(item: dict[str, Any], binds: dict[str, Any]) -> tuple[str
             return None
         if scope.get("time_start") and not int(scope["time_start"][:4]) <= int(year) <= int(scope["time_end"][:4]):
             return None
-        member = str(raw.get("product_name") or raw.get("item_name") or "").strip()
+        member_column = bind.get("member_column")
+        member = str((raw.get(member_column) if member_column else None)
+                     or raw.get("product_name") or raw.get("item_name") or "").strip()
         if bind.get("enumerate_members") and bind.get("product_column") and not member:
             return None
         return key, country, int(year), member
@@ -254,6 +270,14 @@ def prioritize_bound_facts(
     return [*first, *extra]
 
 
+def _indicator_label(measure_id: str) -> str:
+    return {"yield": "Crop yield", "employment_share": "Agricultural employment share",
+            "livestock_population": "Livestock population",
+            "labour_productivity": "Agriculture value added per worker (constant 2015 US$)"}.get(
+        measure_id, MEASURES[measure_id].aliases[0] if measure_id in MEASURES else "Requested indicator",
+    )
+
+
 def render_verified_facts(
     turn: TurnContract, plan: dict[str, Any], sources: list[tuple[int, dict[str, Any]]],
     *, coverage: list[dict[str, Any]] | None = None, endpoints_only: bool = False,
@@ -294,10 +318,7 @@ def render_verified_facts(
         scope = fact_scope(turn, fact)
         key = fact.key if fact.key in binds else (plan.get("fact_tables") or {}).get(fact.key, "")
         bind = binds.get(key) or {}
-        label = {"yield": "Crop yield", "employment_share": "Agricultural employment share",
-                 "labour_productivity": "Agriculture value added per worker (constant 2015 US$)"}.get(
-            fact.measure_id, MEASURES[fact.measure_id].aliases[0] if fact.measure_id in MEASURES else "Requested indicator",
-        )
+        label = _indicator_label(fact.measure_id)
         products = bind.get("product_literals") or []
         if len(products) == 1:
             label = f"{products[0]} {label.lower()}"
@@ -340,8 +361,7 @@ def _render_member_facts(
     """Itemized presentation of the same validated observations, never a cross-product total."""
     binds = plan.get("bind_contracts") or {}
     facts = {fact.key: fact for fact in turn.facts}
-    lines = ["| Country | Item | Indicator | Year | Value | Unit | Source |",
-             "|---|---|---|---|---:|---|---|"]
+    rows: list[tuple[tuple[str, int, str], str]] = []
     seen = set()
     for source_id, item in sources:
         observation = _bound_observation(item, binds)
@@ -361,19 +381,22 @@ def _render_member_facts(
             continue
         seen.add(identity)
         fact = facts[key]
-        spec = MEASURES[fact.measure_id]
+        label = _indicator_label(fact.measure_id)
         scope = fact_scope(turn, fact)
         place = next((geo for geo in scope.geo if name_to_iso3(geo) == country), country)
         # Render labels as table cells, without allowing a label to create rows or columns.
-        cells = [place, member or str(raw.get("indicator") or raw.get("metric") or spec.aliases[0]),
-                 spec.aliases[0], str(year), f"{Decimal(str(value)):,.2f}", unit, f"{source} [{source_id}]"]
-        lines.append("| " + " | ".join(cell.replace("|", "\\|").replace("\n", " ") for cell in cells) + " |")
-    if len(lines) == 2:
+        cells = [place, member or str(raw.get("indicator") or raw.get("metric") or label),
+                 label, str(year), f"{Decimal(str(value)):,.2f}", unit, f"{source} [{source_id}]"]
+        rows.append(((place, year, member),
+                     "| " + " | ".join(cell.replace("|", "\\|").replace("\n", " ") for cell in cells) + " |"))
+    if not rows:
         return ""
+    lines = ["| Country | Item | Indicator | Year | Value | Unit | Source |", "|---|---|---|---|---:|---|---|",
+             *(line for _, line in sorted(rows, key=lambda row: row[0]))]
     notes = [fact_gap_description(gap) for gap in coverage or [] if gap["status"] != "satisfied"]
     if any(bind.get("member_selection") == "discover" for bind in binds.values()):
-        notes.append("The table lists the available observations returned for the requested scope; it is not an exhaustive list of crops grown in the country.")
-    if prefixes := sorted({bind["product_group_prefix"] for bind in binds.values() if bind.get("product_group_prefix")}):
+        notes.append("The table lists the available observations returned for the requested scope; it is not an exhaustive list of what the country produces.")
+    if prefixes := sorted({prefix for bind in binds.values() for prefix in bind.get("product_group_prefixes") or []}):
         notes.append("Product groups use the catalog's CPC classification (" + ", ".join(prefixes) + "); unclassified products are excluded.")
     return "\n".join([*lines, "", *notes]).strip()
 
@@ -422,8 +445,10 @@ def fact_requirement_coverage(
 
         for geo in scope.geo:
             country = name_to_iso3(geo) or ""
-            enumerated = bool((binds.get(bind_key) or {}).get("enumerate_members"))
-            members = list((binds.get(bind_key) or {}).get("product_literals") or []) if enumerated else []
+            bind = binds.get(bind_key) or {}
+            enumerated = bool(bind.get("enumerate_members"))
+            # Requested members (women and men, named crops) each need their own observation.
+            members = list(bind.get("member_literals") or bind.get("product_literals") or []) if enumerated else []
             found_members = {member for key, iso, member in observations if key == bind_key and iso == country}
             members = members or (sorted(found_members) if enumerated else [""]) or [""]
             for member in members:

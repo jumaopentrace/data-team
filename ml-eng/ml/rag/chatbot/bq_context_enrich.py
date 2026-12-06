@@ -640,14 +640,17 @@ def _format_discriminator_lines(semantics: dict[str, Any]) -> list[str]:
     return lines
 
 
-def _format_trend_line(direction: Any, magnitude: Any) -> str | None:
+def _format_trend_line(direction: Any, magnitude: Any, magnitude_unit: Any = "") -> str | None:
     d = _s(direction)
     if not d or d.lower() == "unknown":
         return None
     mag_part = ""
     if magnitude is not None:
         try:
-            mag_part = f" ({float(magnitude):+.0f}% change)"
+            if _s(magnitude_unit) == "percentage points":
+                mag_part = f" ({float(magnitude):+.1f} percentage points)"
+            else:
+                mag_part = f" ({float(magnitude):+.0f}% change)"
         except (TypeError, ValueError):
             pass
     return f"Trend: {d}{mag_part}"
@@ -660,6 +663,7 @@ def format_row_prose(
     template: str = "",
     direction: Any = None,
     magnitude: Any = None,
+    magnitude_unit: Any = None,
     coverage_note: str = "",
 ) -> str:
     """Build human-readable context prose from resolved semantics."""
@@ -680,19 +684,10 @@ def format_row_prose(
         if domain and "stg_" not in domain.lower():
             title += f" [{domain}]"
 
-    lines = [title]
-    desc = _s(semantics.get("table_description"))
-    grain = _s(semantics.get("grain"))
-    if desc:
-        lines.append(f"Source: {desc}")
-    if grain:
-        lines.append(f"Grain: {grain}")
-
+    # The value leads: the generator and the RARR reviser trim long rows from the end, so the
+    # source description, grain and filters come after the figure they describe.
     measure_label = _s(semantics.get("measure_label"))
-    disc_lines = _format_discriminator_lines(semantics)
-    if disc_lines:
-        lines.append("Filters: " + "; ".join(disc_lines[:5]))
-    lines.append(f"What this value is: {measure_label}.")
+    lines = [title, f"What this value is: {measure_label}."]
 
     unit = _s(semantics.get("unit"))
     time_s = _s(semantics.get("time"))
@@ -711,14 +706,6 @@ def format_row_prose(
         meta_bits.append(f"Product: {product}")
     if meta_bits:
         lines.append(" | ".join(meta_bits))
-    period = _s(semantics.get("period"))
-    if period:
-        lines.append(f"Period covered: {period}")
-    if as_of_date:
-        date_line = f"Date recorded: {as_of_date}"
-        if as_of_date_basis:
-            date_line += f" (basis: {as_of_date_basis})"
-        lines.append(date_line)
 
     val = semantics.get("measure_value")
     if val is not None:
@@ -729,6 +716,25 @@ def format_row_prose(
         companion_suffix = f" {companion_unit}" if companion_unit else ""
         lines.append(f"Same row, {name}: {_format_number(value)}{companion_suffix}")
 
+    period = _s(semantics.get("period"))
+    if period:
+        lines.append(f"Period covered: {period}")
+    if as_of_date:
+        date_line = f"Date recorded: {as_of_date}"
+        if as_of_date_basis:
+            date_line += f" (basis: {as_of_date_basis})"
+        lines.append(date_line)
+
+    desc = _s(semantics.get("table_description"))
+    grain = _s(semantics.get("grain"))
+    if desc:
+        lines.append(f"Source: {desc}")
+    if grain:
+        lines.append(f"Grain: {grain}")
+    disc_lines = _format_discriminator_lines(semantics)
+    if disc_lines:
+        lines.append("Filters: " + "; ".join(disc_lines[:5]))
+
     not_this = semantics.get("not_this") or []
     if not_this:
         lines.append(f"What this is NOT: {', '.join(str(x) for x in not_this)}.")
@@ -736,6 +742,7 @@ def format_row_prose(
     trend = _format_trend_line(
         direction if direction is not None else semantics.get("direction"),
         magnitude if magnitude is not None else semantics.get("magnitude"),
+        magnitude_unit if magnitude_unit is not None else semantics.get("magnitude_unit"),
     )
     if trend:
         lines.append(trend)
@@ -1047,6 +1054,7 @@ def _consolidate_point_fact_batch(
         template=template,
         direction=out_meta.get("direction"),
         magnitude=out_meta.get("magnitude"),
+        magnitude_unit=out_meta.get("magnitude_unit"),
         coverage_note=_s(out_meta.get("coverage_note")),
     )
     if value_conflict:
@@ -1182,7 +1190,7 @@ def _consolidate_ranking_batch(
         template=template,
     )
 
-    trend = _format_trend_line(out_meta.get("direction"), out_meta.get("magnitude"))
+    trend = _format_trend_line(out_meta.get("direction"), out_meta.get("magnitude"), out_meta.get("magnitude_unit"))
     if trend:
         content = content + "\n" + trend
 
@@ -1224,6 +1232,7 @@ def _enrich_single_item(
         template=_s(meta.get("template")),
         direction=meta.get("direction"),
         magnitude=meta.get("magnitude"),
+        magnitude_unit=meta.get("magnitude_unit"),
         coverage_note=_s(meta.get("coverage_note")),
     )
     if raw.get("requested_product"):
@@ -1337,7 +1346,8 @@ def enrich_bq_results(
         sql = _s((item.get("metadata") or {}).get("sql")) or "__no_sql__"
         by_sql.setdefault(sql, []).append(item)
 
-    enriched: list[dict[str, Any]] = []
+    # Where two sources report the same cell, the answer sees them side by side first.
+    enriched: list[dict[str, Any]] = _source_comparison_items(usable)
     for sql, group in by_sql.items():
         group_scope = item_scope(group[0])
         table_id = table_from_sql(sql if sql != "__no_sql__" else "")
@@ -1369,6 +1379,75 @@ def enrich_bq_results(
             enriched.append(_enrich_single_item(item, table_id=table_id, decomposition=group_scope))
 
     return enriched
+
+
+# A cell is one measure, for one product, place, period and unit; sources are compared within it.
+_MEASURE_KEYS = ("element_name", "element", "metric", "indicator", "price_type", "soil_property", "measure_label")
+_CELL_PLACE_KEYS = (*_SUB_PLACE_KEYS, "country_name", "country", "country_iso3")
+_CELL_TIME_KEYS = ("year", "month", "season_name", "date", "depth")
+_SOURCE_IDENTITY_KEYS = ("source_natural_key", "source_id", "source_key", "organisation_name", "source_name")
+_SOURCE_LABEL_KEYS = ("organisation_name", "source_name")
+_MAX_COMPARISONS = 8
+# Values within this relative gap are reported as agreeing.
+_AGREE_GAP = 0.005
+
+
+def _source_comparison_items(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One item per cell that two or more sources report, most divergent first.
+
+    docs/reasoning-ontology/reasoning-contracts.yaml principles.sources and
+    operations.compare.different_sources: separate attributed series, never merged or
+    silently switched.
+    """
+    cells: dict[tuple[str, ...], dict[str, tuple[str, float]]] = {}
+    for item in items:
+        row = _raw_row_from_item(item)
+        try:
+            value = float(row.get("value"))
+        except (TypeError, ValueError):
+            continue
+        source = _first_present(row, _SOURCE_IDENTITY_KEYS)
+        if not source:
+            continue
+        label = _first_present(row, _SOURCE_LABEL_KEYS) or source
+        key = (
+            _first_present(row, _MEASURE_KEYS),
+            _first_present(row, _PRODUCT_KEYS),
+            _first_present(row, _CELL_PLACE_KEYS),
+            " ".join(_s(row.get(k)) for k in _CELL_TIME_KEYS if _s(row.get(k))),
+            _first_present(row, ("unit", "currency")),
+        )
+        cells.setdefault(key, {})[source] = (label, value)
+    found: list[tuple[float, dict[str, Any]]] = []
+    for (measure, product, place, period, unit), by_source in cells.items():
+        if len(by_source) < 2:
+            continue
+        values = [v for _, v in by_source.values()]
+        top = max(abs(v) for v in values)
+        gap = (max(values) - min(values)) / top if top else 0.0
+        labels = [label for label, _ in by_source.values()]
+        if gap <= _AGREE_GAP and len(set(labels)) == 1:
+            continue  # one publisher's datasets repeating a value
+        lines = []
+        for source, (label, v) in by_source.items():
+            # Two datasets from one publisher are told apart by the dataset name.
+            name = f"{label} ({source})" if labels.count(label) > 1 else label
+            lines.append(f"- {name}: {_format_number(v)} {unit}".rstrip())
+        what = ", ".join(x for x in (measure, product, place, period) if x)
+        verdict = (
+            "The sources agree."
+            if gap <= _AGREE_GAP
+            else f"The sources differ by {gap:.0%} of the larger value."
+        )
+        content = (
+            f"Sources compared — {what}\n" + "\n".join(lines) + "\n" + verdict + " "
+            "These are separate series: report each value with its source. Do not average them or "
+            "pick one without saying why; a gap usually reflects definitions, coverage or method."
+        )
+        meta = {"bq_enrichment": "source_comparison", "sources": labels, "unit": unit, "gap": round(gap, 4)}
+        found.append((gap, {"content": content, "source": "bigquery", "metadata": meta}))
+    found.sort(key=lambda pair: pair[0], reverse=True)
+    return [item for _, item in found[:_MAX_COMPARISONS]]
 
 
 # More rows than the prompt holds as separate items: the answer sees only some of them.

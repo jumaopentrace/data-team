@@ -95,6 +95,11 @@ _UNBACKED_ATTRIBUTION = re.compile(
     r"^(\s*(?:[-*>]+|\d+[.)])?\s*)(?:according\s+to|as\s+reported\s+by|as\s+per)\s+[^,\n]{3,160},\s*",
     re.IGNORECASE,
 )
+# The reviser's own working ("the range in the draft should be replaced"), never draft animals or power.
+_DRAFT_REFERENCE = re.compile(
+    r"\b(?:the|this|that|your|my)\s+draft\b(?!\s+(?:animals?|oxen|power|horses?|cattle|donkeys?))",
+    re.IGNORECASE,
+)
 _LIST_LEAD = re.compile(r"^\s*(?:[-*>#]+|\d+[.)])\s*")
 _MARKER = re.compile(r"\[Source\s*\d+(?:\s*,\s*(?:Source\s*)?\d+)*\]", re.IGNORECASE)
 _BAND_FLOORS: tuple[tuple[int, str], ...] = (
@@ -172,6 +177,19 @@ def drop_unbacked_attributions(answer: str) -> str:
             rest = part[match.end():]
             parts[i] = match.group(1) + rest[:1].upper() + rest[1:]
     return "".join(parts)
+
+
+def drop_draft_references(answer: str) -> str:
+    """Remove statements that talk about the draft: the reader never saw it."""
+    parts = re.split(f"({_STATEMENT_SPLIT.pattern})", answer)
+    kept: list[str] = []
+    for i, part in enumerate(parts):
+        if i % 2 == 0 and part and _DRAFT_REFERENCE.search(part):
+            if kept:
+                kept.pop()  # the separator before it; the one after keeps any paragraph break
+            continue
+        kept.append(part)
+    return "".join(kept).strip()
 
 
 def unmark_ungrounded_doses(answer: str, passages: dict[int, str]) -> tuple[str, list[str]]:
@@ -357,7 +375,7 @@ def revise_with_evidence(
         answer = revised
     with observed_span("rarr_checks") as span:
         before = len(statements(answer))
-        answer = drop_unbacked_attributions(answer)
+        answer = drop_draft_references(drop_unbacked_attributions(answer))
         dropped = before - len(statements(answer))
         passages = {ref.source_id: _passage(ref) for ref in registry}
         if asks_for_practice(query):

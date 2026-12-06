@@ -8,9 +8,12 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from datetime import date
+from pathlib import Path
 from typing import Any, Literal
+
+import yaml
 
 from ml.rag.chatbot.agri_entities import query_has_crop_or_commodity
 from ml.rag.chatbot.mart_indicator_classes import class_for_query, facts_for_classes
@@ -48,6 +51,13 @@ class MeasureSpec:
     # Units a document figure for this measure is written in (document_evidence.UNIT_FIGURES).
     # Mirrors the permitted units in docs/reasoning-ontology/vocabulary.ttl; empty for panels.
     figure_units: tuple[str, ...] = ()
+    # Reference indicator IDs (vocabulary.ttl; the 214 sub-indicators once their workbook exists).
+    indicators: tuple[str, ...] = ()
+    # What the rows measure; each table maps its sources' rows to it (table YAML measure_bases).
+    basis: str = ""
+    # Regexes the request must contain / must not contain for this measure to be chosen.
+    requires_words: str = ""
+    excludes_words: str = ""
 
 
 @dataclass(frozen=True)
@@ -58,651 +68,26 @@ class MeasureHit:
     child_measure_id: str | None = None  # for data_export_panel wrapping
 
 
-MEASURES: dict[str, MeasureSpec] = {
-    "labour_productivity": MeasureSpec(
-        id="labour_productivity",
-        figure_units=('usd_per_worker',),
-        aliases=("agricultural productivity", "agriculture productivity", "labour productivity",
-                 "labor productivity", "value added per worker", "output per worker", "productivity"),
-        corpus_domains=("Agricultural Economics", "Agricultural Production & Yield"),
-        bq_index_domains=("employment",), candidate_tables=("fct_employment",),
-        filter_hints="Agriculture value added per worker (constant 2015 US$); sex='Total'; unit='USD'",
-        default_task_mode="analytical", indicator_classes=("EL",),
-        notes="Sector labour productivity, not crop yield, physical output or farm income.",
-    ),
-    "production": MeasureSpec(
-        id="production",
-        figure_units=('mass',),
-        aliases=(
-            "production",
-            "output",
-            "harvest volume",
-            "tonnes produced",
-            "produced",
-            "produces",
-            "produce",
-            "produce the most",
-        ),
-        corpus_domains=("Agricultural Production & Yield", "agriculture"),
-        bq_index_domains=("production", "faostat"),
-        candidate_tables=(
-            "agg_production_country_year",
-            "fct_production",
-        ),
-        filter_hints="production_grain='physical'; filter metric/element; country_iso3; year; never mix with fct_yield",
-        crop_required=True,
-        default_task_mode="fact_lookup",
-        recency_tier="historical_ok",
-        indicator_classes=("PROD",),
-    ),
-    "yield": MeasureSpec(
-        id="yield",
-        figure_units=('t_per_ha',),
-        aliases=(
-            "yield",
-            "yields",
-            "productivity",
-            "t/ha",
-            "tonnes per hectare",
-            "tons per hectare",
-        ),
-        corpus_domains=("Agricultural Production & Yield",),
-        bq_index_domains=("production",),
-        candidate_tables=("fct_yield",),
-        filter_hints="fct_yield FNID-season grain; harvest_year/season_key; never fct_production for subnational yield",
-        crop_required=True,
-        default_task_mode="fact_lookup",
-        recency_tier="historical_ok",
-        indicator_classes=("PROD",),
-    ),
-    "area_harvested": MeasureSpec(
-        id="area_harvested",
-        figure_units=('ha',),
-        aliases=(
-            "area harvested",
-            "harvested area",
-            "hectares harvested",
-            "harvested hectares",
-            "land harvested",
-            "harvested land",
-        ),
-        corpus_domains=("Agricultural Production & Yield",),
-        bq_index_domains=("production", "faostat"),
-        candidate_tables=("agg_production_country_year",),
-        filter_hints="FAOSTAT country-year area_harvested (ha); not cropland, land use or protected area",
-        crop_required=True,
-        default_task_mode="fact_lookup",
-        recency_tier="historical_ok",
-        indicator_classes=("PROD",),
-    ),
-    "trade": MeasureSpec(
-        id="trade",
-        figure_units=('mass', 'usd'),
-        aliases=(
-            "export",
-            "exports",
-            "exporting",
-            "import",
-            "imports",
-            "importing",
-            "trade",
-            "traded",
-            "export volume",
-            "import volume",
-        ),
-        corpus_domains=("Agricultural International Trade (Exports & Imports)",),
-        bq_index_domains=("trade", "fvc"),
-        candidate_tables=("fct_trade",),
-        filter_hints="filter trade_grain; Import/Export — use fct_trade not fct_production",
-        crop_required=True,
-        default_task_mode="fact_lookup",
-        recency_tier="historical_ok",
-        indicator_classes=("FVC",),
-    ),
-    "food_balance": MeasureSpec(
-        id="food_balance",
-        aliases=(
-            "food balance",
-            "food balance sheet",
-            "fbs",
-            "consumption",
-            "domestic supply",
-            "import dependency",
-            "self-sufficiency",
-        ),
-        corpus_domains=("Agricultural Nutrition & Food Security",),
-        bq_index_domains=("food_balance", "fvc"),
-        candidate_tables=("fct_food_balance",),
-        filter_hints="production vs imports vs consumption; country_iso3; year",
-        crop_required=False,
-        default_task_mode="analytical",
-        recency_tier="historical_ok",
-        indicator_classes=("FVC", "PROD"),
-    ),
-    "protected_area": MeasureSpec(
-        id="protected_area",
-        figure_units=('percent', 'km2', 'ha'),
-        aliases=(
-            "protected area",
-            "protected areas",
-            "wdpa",
-            "protected planet",
-            "terrestrial protected",
-            "national park",
-            "park coverage",
-        ),
-        corpus_domains=("Land Use & Soil Health", "Agricultural Environmental & Climate"),
-        bq_index_domains=("protected", "biodiversity"),
-        candidate_tables=("fct_protected_areas",),
-        filter_hints="WDPA terrestrial protected area; never fertilizer/pesticide/machinery",
-        crop_required=False,
-        default_task_mode="analytical",
-        recency_tier="historical_ok",
-        indicator_classes=("ENV", "BIO"),
-    ),
-    "market_price": MeasureSpec(
-        id="market_price",
-        figure_units=('price',),
-        aliases=(
-            "price",
-            "prices",
-            "priced",
-            "retail price",
-            "retail prices",
-            "market price",
-            "farm gate",
-            "commodity price",
-            "producer price",
-            "expensive",
-            "cheaper",
-            "cheapest",
-            "volatile",
-            "volatility",
-        ),
-        corpus_domains=(
-            "Agricultural Economics",
-            "Agricultural Food Systems & Value Chain",
-            "Agricultural Market Access & Infrastructure",
-        ),
-        bq_index_domains=("prices", "fvc"),
-        candidate_tables=("fct_prices",),
-        filter_hints="filter price_source (fews/wfp/faostat) and price_type; country_iso3; month 1-12",
-        crop_required=True,
-        default_task_mode="fact_lookup",
-        recency_tier="near_term",
-        indicator_classes=("PRC", "FVC"),
-    ),
-    "food_security_ipc": MeasureSpec(
-        id="food_security_ipc",
-        figure_units=('people',),
-        aliases=(
-            "ipc",
-            "food insecurity",
-            "food security",
-            "food security phase",
-            "famine risk",
-            "crisis phase",
-            "humanitarian food",
-        ),
-        corpus_domains=(
-            "Agricultural Nutrition & Food Security",
-            "Agricultural Humanitarian & Agricultural Emergency",
-        ),
-        bq_index_domains=("food_security", "fews"),
-        candidate_tables=(
-            "fct_food_security",
-            "fct_humanitarian",
-        ),
-        filter_hints="measure_type population vs classification — never union; IPC/FEWS spine",
-        crop_required=False,
-        default_task_mode="briefing",
-        recency_tier="live",
-        companions=("market_price", "production"),
-        indicator_classes=("FS",),
-    ),
-    "climate": MeasureSpec(
-        id="climate",
-        figure_units=('mm', 'celsius'),
-        aliases=(
-            "rainfall",
-            "rainy season",
-            "precipitation",
-            "temperature",
-            "drought",
-            "weather",
-            "climate",
-        ),
-        corpus_domains=("Agricultural Environmental & Climate",),
-        bq_index_domains=("climate",),
-        candidate_tables=("fct_climate",),
-        filter_hints="filter climate_grain; JOIN dim_indicator for named series; country_iso3",
-        crop_required=False,
-        default_task_mode="fact_lookup",
-        recency_tier="near_term",
-        indicator_classes=("CLIM",),
-    ),
-    "soil": MeasureSpec(
-        id="soil",
-        aliases=(
-            "soil",
-            "organic matter",
-            "fertility",
-            "soil health",
-            "nutrients",
-            "degradation",
-            "soil organic",
-        ),
-        corpus_domains=("Land Use & Soil Health",),
-        bq_index_domains=("soil_and_land",),
-        candidate_tables=(
-            "fct_soil_health",
-            "fct_land_degradation",
-            "fct_land_inputs",
-        ),
-        filter_hints="iSDA vs ISRIC source_key; input_grain on land_inputs",
-        crop_required=False,
-        default_task_mode="fact_lookup",
-        recency_tier="historical_ok",
-        indicator_classes=("SOIL", "INP"),
-    ),
-    "socio_economic": MeasureSpec(
-        id="socio_economic",
-        aliases=(
-            "economy",
-            "economies",
-            "development",
-            "population",
-        ),
-        corpus_domains=("Agricultural Economics", "Agricultural Policy & Institutional"),
-        bq_index_domains=("socio_economic", "hdi"),
-        candidate_tables=(
-            "fct_hdi",
-            "fct_economics",
-            "agg_hdi_latest",
-        ),
-        filter_hints="GDP/HDI macro; country_iso3 + year",
-        crop_required=False,
-        default_task_mode="analytical",
-        recency_tier="historical_ok",
-        indicator_classes=("EL", "HDI"),
-    ),
-    "employment_share": MeasureSpec(
-        id="employment_share",
-        figure_units=('percent',),
-        aliases=(
-            "employment",
-            "employment share",
-            "share of employment",
-            "agricultural employment",
-            "employment in agriculture",
-            "agricultural employment share",
-            "share of workers in agriculture",
-            "labour in agriculture",
-            "labor in agriculture",
-        ),
-        corpus_domains=("Agricultural Economics",),
-        bq_index_domains=("socio_economic",),
-        candidate_tables=("fct_employment",),
-        filter_hints="fct_employment; filter unit='%' and indicator for agriculture share; sex when requested",
-        crop_required=False,
-        geography_required=True,
-        default_task_mode="fact_lookup",
-        recency_tier="historical_ok",
-        indicator_classes=("EL",),
-    ),
-    "hdi": MeasureSpec(
-        id="hdi",
-        aliases=("hdi", "human development index", "human development"),
-        corpus_domains=("Agricultural Economics",),
-        bq_index_domains=("hdi", "socio_economic"),
-        candidate_tables=("fct_hdi", "agg_hdi_latest"),
-        filter_hints="country_iso3 + year",
-        crop_required=False,
-        default_task_mode="fact_lookup",
-        recency_tier="historical_ok",
-        indicator_classes=("HDI",),
-    ),
-    "gdp": MeasureSpec(
-        id="gdp",
-        figure_units=('usd',),
-        aliases=("gdp", "gross domestic product", "economy size"),
-        corpus_domains=("Agricultural Economics",),
-        bq_index_domains=("socio_economic",),
-        candidate_tables=("fct_economics",),
-        filter_hints="measurement_form for share vs current USD; country_iso3 + year",
-        crop_required=False,
-        default_task_mode="fact_lookup",
-        recency_tier="historical_ok",
-        indicator_classes=("EL",),
-    ),
-    "rainfall": MeasureSpec(
-        id="rainfall",
-        figure_units=('mm',),
-        aliases=(
-            "rainfall",
-            "rain",
-            "precipitation",
-            "rainfall anomaly",
-            "climate rainfall",
-        ),
-        corpus_domains=("Climate & Weather",),
-        bq_index_domains=("climate",),
-        candidate_tables=(),
-        filter_hints="National climate tables only; admin2 rainfall not in mart",
-        crop_required=False,
-        geography_required=True,
-        default_task_mode="fact_lookup",
-        recency_tier="near_term",
-        indicator_classes=("CLIM",),
-    ),
-    "investment": MeasureSpec(
-        id="investment",
-        figure_units=('usd',),
-        aliases=(
-            "asti",
-            "r&d spend",
-            "agri finance",
-            "agricultural research spending",
-            "investment in agriculture research",
-        ),
-        corpus_domains=(
-            "Agricultural Investment Readiness & Enterprise",
-            "Agricultural Technology & Innovation",
-        ),
-        bq_index_domains=("research",),
-        candidate_tables=("fct_research_expenditure", "fct_investment", "fct_researchers"),
-        filter_hints="ASTI/research expenditure; JOIN dim_indicator",
-        crop_required=False,
-        default_task_mode="analytical",
-        recency_tier="near_term",
-        indicator_classes=("RES",),
-    ),
-    "investor_best_country": MeasureSpec(
-        id="investor_best_country",
-        aliases=(
-            "best country for agricultural investment",
-            "best african country for agricultural investment",
-            "best country for agri investment",
-            "agri investment attractiveness",
-            "where to invest in agri",
-            "where to invest in agriculture",
-            "agricultural investment",
-            "best for agricultural investment",
-            "best for agri investment",
-        ),
-        corpus_domains=(
-            "Agricultural Investment Readiness & Enterprise",
-            "Agricultural Economics",
-            "Agricultural Production & Yield",
-            "Agricultural International Trade (Exports & Imports)",
-            "Agricultural Market Access & Infrastructure",
-        ),
-        bq_index_domains=("production", "socio_economic", "trade", "prices"),
-        candidate_tables=(
-            "fct_production",
-            "fct_trade",
-            "fct_economics",
-            "fct_research_expenditure",
-            "fct_prices",
-            "fct_food_security",
-        ),
-        filter_hints=(
-            "multi-signal continental country ranking; crop optional; "
-            "country is the answer — do not ask which country"
-        ),
-        crop_required=False,
-        geography_required=False,
-        country_is_answer=True,
-        default_task_mode="analytical",
-        recency_tier="near_term",
-        companions=(
-            "production",
-            "trade",
-            "socio_economic",
-            "investment",
-            "market_price",
-            "food_security_ipc",
-        ),
-        notes="Composite investment attractiveness across African countries",
-        indicator_classes=("PROD", "EL", "FVC", "FS", "RES"),
-    ),
-    "land_inputs": MeasureSpec(
-        id="land_inputs",
-        figure_units=('kg_per_ha', 'ha'),
-        aliases=(
-            "fertilizer",
-            "pesticide",
-            "fertilizer use",
-            "pesticide use",
-            "land use",
-            "cropland",
-            "agricultural land",
-            "inputs",
-            "land inputs",
-        ),
-        corpus_domains=("Land Use & Soil Health", "Agricultural Production & Yield"),
-        bq_index_domains=("faostat", "inputs"),
-        candidate_tables=("fct_land_inputs", "fct_machinery", "fct_fertilizer", "fct_pesticide"),
-        filter_hints="prefer fct_land_inputs; input_grain for fertilizer/pesticide use vs trade; country_iso3",
-        crop_required=False,
-        default_task_mode="fact_lookup",
-        recency_tier="historical_ok",
-        indicator_classes=("INP", "SOIL"),
-    ),
-    "emissions": MeasureSpec(
-        id="emissions",
-        figure_units=('t_co2e',),
-        aliases=(
-            "emissions",
-            "ghg",
-            "greenhouse gas",
-            "carbon from agriculture",
-        ),
-        corpus_domains=("Agricultural Environmental & Climate",),
-        bq_index_domains=("emissions",),
-        candidate_tables=("fct_emissions",),
-        filter_hints="filter element total vs intensity; source_key",
-        crop_required=False,
-        default_task_mode="fact_lookup",
-        recency_tier="historical_ok",
-        indicator_classes=("ENV",),
-    ),
-    "livestock": MeasureSpec(
-        id="livestock",
-        figure_units=('head',),
-        aliases=(
-            "livestock",
-            "dairy",
-            "animal health",
-            "feed",
-            "livestock insurance",
-            "cattle",
-            "poultry",
-        ),
-        corpus_domains=(
-            "agriculture",
-            "Agricultural Nutrition & Food Security",
-            "Agricultural Food Systems & Value Chain",
-        ),
-        bq_index_domains=("livestock",),
-        candidate_tables=(
-            "fct_animal_health",
-            "fct_food_hazards",
-            "fct_insurance",
-            "fct_household",
-        ),
-        filter_hints="ILRI/animal health mart facts; farm CDS vs study prevalence",
-        crop_required=False,
-        default_task_mode="research",
-        recency_tier="historical_ok",
-        indicator_classes=("AH",),
-    ),
-    "disease_prevalence": MeasureSpec(
-        id="disease_prevalence",
-        figure_units=('percent',),
-        aliases=(
-            "disease prevalence",
-            "prevalence",
-            "seroprevalence",
-            "east coast fever",
-            "ecf",
-            "theileriosis",
-            "theileria parva",
-        ),
-        corpus_domains=("Animal Health",),
-        bq_index_domains=("livestock", "animal_health"),
-        candidate_tables=("fct_animal_health",),
-        filter_hints="household×species grain; national herd prevalence not in mart",
-        crop_required=False,
-        default_task_mode="research",
-        recency_tier="historical_ok",
-        indicator_classes=("AH",),
-    ),
-    "spatial_vegetation": MeasureSpec(
-        id="spatial_vegetation",
-        aliases=(
-            "ndvi",
-            "vegetation",
-            "remote sensing",
-            "germplasm",
-            "biodiversity",
-            "protected areas",
-        ),
-        corpus_domains=(
-            "Agricultural Technology & Innovation",
-            "Land Use & Soil Health",
-            "Agricultural Environmental & Climate",
-        ),
-        bq_index_domains=("spatial", "vegetation"),
-        candidate_tables=(
-            "fct_vegetation",
-            "fct_germplasm",
-            "fct_biodiversity",
-            "fct_protected_areas",
-        ),
-        filter_hints="vegetation_grain ndvi_grid vs ilri_site; occurrence vs index",
-        crop_required=False,
-        default_task_mode="analytical",
-        recency_tier="near_term",
-        indicator_classes=("VEG", "BIO"),
-    ),
-    "research_meta": MeasureSpec(
-        id="research_meta",
-        aliases=(
-            "research projects",
-            "publications",
-            "organisations",
-            "openaire",
-            "who studies",
-        ),
-        corpus_domains=(
-            "Agricultural Technology & Innovation",
-            "Agricultural Policy & Institutional",
-        ),
-        bq_index_domains=("research",),
-        candidate_tables=(
-            "dim_research_project",
-            "dim_organisation",
-            "dim_person",
-            "fct_investment",
-        ),
-        filter_hints="Research dims + ASTI facts; prefer PDF corpus for synthesis",
-        crop_required=False,
-        geography_required=False,
-        default_task_mode="research",
-        recency_tier="near_term",
-        indicator_classes=("RES",),
-    ),
-    "news_briefing": MeasureSpec(
-        id="news_briefing",
-        aliases=(
-            "news",
-            "latest news",
-            "briefing",
-            "headlines",
-            "what's new",
-            "situation update",
-        ),
-        corpus_domains=("agriculture",),
-        bq_index_domains=(),
-        candidate_tables=(),
-        filter_hints="corpus-first news briefing; optional thin BQ companions",
-        crop_required=False,
-        geography_required=False,
-        default_task_mode="briefing",
-        recency_tier="live",
-    ),
-    "research_synthesis": MeasureSpec(
-        id="research_synthesis",
-        aliases=(
-            "what does research say",
-            "literature on",
-            "according to research",
-            "studies show",
-            "academic research",
-        ),
-        corpus_domains=("agriculture",),
-        bq_index_domains=(),
-        candidate_tables=(),
-        filter_hints="corpus PDF/research synthesis; BQ optional",
-        crop_required=False,
-        geography_required=False,
-        default_task_mode="research",
-        recency_tier="near_term",
-    ),
-    "data_export_panel": MeasureSpec(
-        id="data_export_panel",
-        aliases=(
-            "copy",
-            "numbers only",
-            "table of",
-            "just the numbers",
-            "data only",
-            "all african countries",
-            "by african country",
-            "every african country",
-        ),
-        corpus_domains=("Agricultural Production & Yield",),
-        bq_index_domains=("production",),
-        candidate_tables=("agg_production_country_year", "fct_production"),
-        filter_hints="full African country panel export; inherits child measure tables when resolved",
-        crop_required=False,
-        geography_required=False,
-        country_is_answer=False,
-        default_task_mode="data_export_only",
-        recency_tier="historical_ok",
-        notes="Wrapper — resolve child measure for tables/filters",
-    ),
-}
-
-# Prefer longer / more specific measures when scoring aliases.
-_PRIORITY_IDS: tuple[str, ...] = (
-    "investor_best_country",
-    "data_export_panel",
-    "research_synthesis",
-    "news_briefing",
-    "food_security_ipc",
-    "food_balance",
-    "protected_area",
-    "market_price",
-    "spatial_vegetation",
-    "research_meta",
-    "gdp",
-    "hdi",
-    "employment_share",
-    "labour_productivity",
-    "socio_economic",
-    "area_harvested",
-    "land_inputs",
-    "emissions",
-    "livestock",
-    "climate",
-    "soil",
-    "investment",
-    "trade",
-    "yield",
-    "production",
+_CATALOGUE = Path(__file__).resolve().parents[1] / "helpers" / "measure_catalogue.yaml"
+_TUPLE_FIELDS = frozenset(
+    f.name for f in fields(MeasureSpec) if f.name in {
+        "aliases", "corpus_domains", "bq_index_domains", "candidate_tables", "companions",
+        "indicator_classes", "figure_units", "indicators",
+    }
 )
+
+
+def _load_catalogue() -> tuple[dict[str, MeasureSpec], tuple[str, ...]]:
+    """Measures and alias priority from helpers/measure_catalogue.yaml."""
+    raw = yaml.safe_load(_CATALOGUE.read_text(encoding="utf-8")) or {}
+    measures = {
+        mid: MeasureSpec(id=mid, **{key: tuple(val) if key in _TUPLE_FIELDS else val for key, val in body.items()})
+        for mid, body in (raw.get("measures") or {}).items()
+    }
+    return measures, tuple(raw.get("priority") or ())
+
+
+MEASURES, _PRIORITY_IDS = _load_catalogue()
 
 _LIVE_RE = re.compile(
     r"\b(right\s+now|currently|today|this\s+week|latest|lately|recent(?:ly)?)\b",
@@ -921,6 +306,19 @@ def _alias_score(query_lower: str, alias: str) -> int:
     return 0
 
 
+def _words_match(measure: str, text: str) -> bool:
+    """The catalogue's requires_words / excludes_words for this measure.
+
+    "How much fertilizer did Kenya import?" never places the two words side by side.
+    """
+    spec = MEASURES.get(measure)
+    if spec is None:
+        return True
+    if spec.requires_words and not re.search(spec.requires_words, text, re.IGNORECASE):
+        return False
+    return not (spec.excludes_words and re.search(spec.excludes_words, text, re.IGNORECASE))
+
+
 def _productivity_matches(measure: str, text: str) -> bool:
     """Resolve land and labour productivity from the words actually requested."""
     if measure not in ("yield", "labour_productivity") or not re.search(r"\bproductivity\b", text, re.I):
@@ -931,15 +329,43 @@ def _productivity_matches(measure: str, text: str) -> bool:
     return (land if measure == "yield" else labour or not land)
 
 
+def _alias_spans(query_lower: str, alias: str) -> list[tuple[int, int]]:
+    """Where ``alias`` occurs, matched as ``_alias_score`` matches it."""
+    a = alias.lower().strip()
+    if not a:
+        return []
+    pattern = re.escape(a) if " " in a or "/" in a else rf"\b{re.escape(a)}\b"
+    return [match.span() for match in re.finditer(pattern, query_lower)]
+
+
 def explicit_measure_ids(query: str) -> list[str]:
-    """Measure aliases in the request, excluding domain and companion guesses."""
+    """Measure aliases in the request, excluding domain and companion guesses.
+
+    A word inside a longer phrase another measure names ("cattle" in "how many cattle",
+    "population" in "cattle population") is part of that request, not a request of its own.
+    """
     text = indicator_query_text(query).lower()
+    spans = {mid: [span for alias in MEASURES[mid].aliases for span in _alias_spans(text, alias)] for mid in _PRIORITY_IDS}
+
+    def _inside_another(mid: str) -> bool:
+        others = [span for other, found in spans.items() if other != mid for span in found]
+        return all(
+            any(start <= s and e <= end and end - start > e - s for start, end in others) for s, e in spans[mid]
+        )
+
     return [
         mid for mid in _PRIORITY_IDS
-        if any(_alias_score(text, alias) for alias in MEASURES[mid].aliases)
+        if spans[mid] and not _inside_another(mid)
         and _productivity_matches(mid, text)
+        and _words_match(mid, text)
         and mid not in ("data_export_panel", "investor_best_country")
     ]
+
+
+def measure_alias_named(measure_id: str, query: str) -> bool:
+    """True when one of the measure's aliases occurs in the request, even inside a longer phrase."""
+    text = indicator_query_text(query).lower()
+    return measure_id in MEASURES and any(_alias_spans(text, alias) for alias in MEASURES[measure_id].aliases)
 
 
 def _score_measure(
@@ -954,6 +380,8 @@ def _score_measure(
     if mid in ("data_export_panel", "investor_best_country"):
         return None
     if not _productivity_matches(mid, query_lower):
+        return None
+    if not _words_match(mid, query_lower):
         return None
     spec = MEASURES[mid]
     score = 0

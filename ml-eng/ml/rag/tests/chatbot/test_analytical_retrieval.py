@@ -170,15 +170,18 @@ def test_wide_fact_aliases_the_named_column() -> None:
     assert "farm_income AS value" in sql
 
 
-def test_country_question_uses_the_national_rollup() -> None:
+@pytest.mark.parametrize("table_id", ["fct_employment", "fct_economics"])
+def test_country_question_stays_on_the_fact_when_the_rollup_averages(table_id: str) -> None:
+    # agg_employment_country_year averages a population total with its parts, and
+    # agg_economics_country_year averages shares over different denominators.
     routed = choose_agg_vs_fact(
-        "fct_employment",
+        table_id,
         query="agricultural employment in Kenya",
         multi_country=False,
         year_hint="2020",
         single_country=True,
     )
-    assert routed == "agg_employment_country_year"
+    assert routed == table_id
 
 
 def test_fnid_fact_is_not_summed_into_a_country_total() -> None:

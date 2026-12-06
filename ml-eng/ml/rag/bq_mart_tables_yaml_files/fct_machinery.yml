@@ -5,6 +5,13 @@ source:
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Country × item × element × year
 entity_type: production
+# Machinery trade (value, quantity) adds; machinery In Use is counted at one moment.
+additive_columns: [value]
+series_columns: [element]
+stock_measures:
+  value:
+    when: [element, [In Use]]
+    periods: [year, as_of_date, date_key]
 columns:
 - name: machinery_key
   type: STRING
@@ -374,5 +381,30 @@ bind_spine:
   source_key: dim_source.organisation_name
   item_key: dim_item.item_name
   element_key: dim_element.element_name
+bind_spine_labels:
+  item_key:
+  - 'Agricultural machinery nes (trade)'
+  - 'Agricultural tractors'
+  - 'Agricultural tractors, total'
+  - 'Balers (straw and fodder balers including pick-up balers)'
+  - 'Combine harvesters - threshers'
+  - 'Harvester and threshers (trade)'
+  - 'Manure spreaders and Fertiliser distributors'
+  - 'Milking machines'
+  - 'Milking, dairy machinery (trade)'
+  - 'Other Agricultural tractors (two-axle tractors)'
+  - 'Pedestrian controlled tractors (single axle tractors)'
+  - 'Ploughs (e.g. reversible and non-reversible ploughs)'
+  - 'Root or tuber harvesting machines'
+  - 'Seeders, planters and transplanters'
+  - 'Soil working equipment (trade)'
+  - 'Threshing machines'
+  - 'Track-laying tractors (crawlers)'
+  element_key:
+  - 'Export quantity'
+  - 'Export value'
+  - 'Import quantity'
+  - 'Import value'
+  - 'In Use'
 indicator_classes:
 - INP

@@ -8,19 +8,25 @@ from typing import Any
 from ml.rag.chatbot.bq_table_schema_yaml import (
     CORE_METRIC_DISCRIMINATORS as _CORE_METRIC_DISCRIMINATORS,
     GRAIN_METRIC_DISCRIMINATORS as _GRAIN_METRIC_DISCRIMINATORS,
+    PlaceColumns,
     TableBindContract,
     additive_columns,
     columns_for_mart_tables,
     columns_for_tables,
     default_discriminator_value,
+    dim_label_joins,
     dictionary_samples_for_column,
     geo_column,
+    intensive_columns,
     label_only_columns,
     load_mart_table_schema,
     load_table_schema,
     measure_conditions,
+    place_columns,
     ratio_columns,
     series_columns,
+    series_leaf_filters,
+    stock_measures,
     value_samples_for_mart_tables,
     value_samples_for_tables,
     year_column,
@@ -29,10 +35,14 @@ from ml.rag.chatbot.price_vocab import price_vocab_values
 from ml.rag.chatbot.sql_ast_validate import (
     combined_ratios,
     cross_source_sums,
+    filters_by_like,
     parse_select,
     physical_tables,
+    summed_intensive,
+    summed_stocks,
     unconditioned_aggregates,
     unknown_columns,
+    unweighted_place_means,
     zero_filled,
 )
 from ml.rag.chatbot.value_index import complete_enum
@@ -50,7 +60,11 @@ _DIMENSION_LABEL_COLUMNS: dict[str, tuple[str, str]] = {
     "indicator_name": ("dim_indicator", "indicator_name"),
 }
 
-_LARGE_PARTITIONED_TABLES = frozenset({"fct_production", "fct_trade", "fct_prices", "fct_yield"})
+# Facts whose unbounded scan exceeds the bytes-billed cap. A question with no year reads
+# the newest year the table holds (bind_planning.apply_time_policy).
+_LARGE_PARTITIONED_TABLES = frozenset({
+    "fct_production", "fct_trade", "fct_prices", "fct_yield", "fct_land_inputs", "fct_food_balance", "fct_emissions",
+})
 
 def requires_time_bound(table_id: str) -> bool:
     """Large partitioned facts refuse SQL without an as_of_date or year filter."""
@@ -848,17 +862,20 @@ def validate_sql_column_allowlist(sql: str, table_ids: set[str] | None = None) -
 
 
 # Columns that identify a row's source; a sum keyed on any of them stays within one source.
-_SOURCE_COLUMNS = frozenset({"source_key", "source_id", "organisation_name"})
+_SOURCE_COLUMNS = frozenset({"source_key", "source_id", "organisation_name", "source_natural_key"})
 
 
 def validate_measure_aggregation(sql: str) -> str | None:
     """
     Reject SQL that combines a ratio column directly, adds a measure across sources,
-    or turns a missing measure into zero.
+    sums a stock across periods, sums an intensive measure, averages one across series
+    or across places with equal weight, or turns a missing measure into zero.
 
     Roles come from each table's YAML ``additive_columns``, ``ratio_columns``,
-    ``series_columns`` and ``measure_conditions`` (docs/reasoning-ontology/reasoning-contracts.yaml:
-    aggregate, derive_yield, missing, principles.sources, compare.ordinal_guard, dimension_rules.scenario).
+    ``intensive_columns``, ``place_columns``, ``series_columns``, ``measure_conditions``
+    and ``stock_measures`` (docs/reasoning-ontology/reasoning-contracts.yaml: aggregate,
+    aggregate.intensive, aggregate.stock, aggregate.rainfall, derive_yield, missing,
+    principles.sources, compare.ordinal_guard, dimension_rules.scenario).
     """
     root, err = parse_select(sql)
     if err:
@@ -866,18 +883,38 @@ def validate_measure_aggregation(sql: str) -> str | None:
     ratios: dict[str, tuple[str, str]] = {}
     measures: set[str] = set()
     sourced: set[str] = set()
-    conditions: dict[str, tuple[str, str]] = {}
+    conditions: dict[str, tuple[str, frozenset[str]]] = {}
     series: dict[str, set[str]] = {}
+    # A series keyed by a dimension FK is also kept by its label (item_key by item_name),
+    # through a join or an `item_key IN (SELECT ... WHERE item_name = ...)` filter.
+    series_names: dict[str, set[str]] = {}
+    intensive_series: dict[str, set[str]] = {}
+    intensive: set[str] = set()
+    places: PlaceColumns | None = None
+    stocks: dict[str, tuple[str, frozenset[str], frozenset[str]]] = {}
     for table in physical_tables(root):
         table_ratios = ratio_columns(table.name)
         table_additive = additive_columns(table.name)
+        table_intensive = intensive_columns(table.name)
         ratios.update(table_ratios)
-        measures |= table_additive | set(table_ratios)
+        measures |= table_additive | set(table_ratios) | table_intensive
+        intensive |= table_intensive
+        if table_intensive:
+            places = place_columns(table.name) or places
         if {c.lower() for c in _yaml_columns_for_table(table.name) or ()} & _SOURCE_COLUMNS:
             sourced |= table_additive
         conditions.update(measure_conditions(table.name))
+        stocks.update(stock_measures(table.name))
+        labels = dim_label_joins(table.name)
+        leaves = series_leaf_filters(table.name)
         for column in series_columns(table.name):
+            if column in leaves and filters_by_like(root, *leaves[column]):
+                continue  # a sum over leaf members only, such as primary crops
             series.setdefault(column, set()).update(table_additive)
+            names = series_names.setdefault(column, {column})
+            if column in labels:
+                names.add(labels[column][2].lower())
+            intensive_series.setdefault(column, set()).update(table_intensive)
     combined = combined_ratios(root, set(ratios))
     if combined:
         column = combined[0]
@@ -889,10 +926,22 @@ def validate_measure_aggregation(sql: str) -> str | None:
         )
     coded = unconditioned_aggregates(root, conditions)
     if coded:
-        column, value = conditions[coded[0]]
+        column, values = conditions[coded[0]]
+        allowed = ", ".join(f"'{v}'" for v in sorted(values))
+        needed = f"{column} = {allowed}" if len(values) == 1 else f"filtering {column} to one of {allowed}"
         return (
-            f"SQL sums or averages {coded[0]} without {column} = '{value}'. Other rows hold category "
-            "codes (such as IPC phases), which are not quantities to add or average."
+            f"SQL sums or averages {coded[0]} without {needed}. Other rows hold "
+            "category codes (such as IPC phases) or shares, rates and per-person values, which are not "
+            "added or averaged: report each one as stored, or recompute a share from its totals."
+        )
+    summed = summed_stocks(root, stocks)
+    if summed:
+        column, values, periods = stocks[summed[0]]
+        stock_values = ", ".join(f"'{v}'" for v in sorted(values))
+        return (
+            f"SQL sums {summed[0]} across periods without grouping by {', '.join(sorted(periods))}, while {column} may be {stock_values}. "
+            "Those rows are stocks counted at one moment, such as a herd: summing them across periods counts the "
+            "same animals again. Report each period, group by the period, or average explicitly."
         )
     mixed = cross_source_sums(root, sourced, set(_SOURCE_COLUMNS))
     if mixed:
@@ -901,12 +950,34 @@ def validate_measure_aggregation(sql: str) -> str | None:
             "group or partition by source_key, or filter to one source."
         )
     for column, measured in sorted(series.items()):
-        mixed = cross_source_sums(root, measured, {column})
+        mixed = cross_source_sums(root, measured, series_names[column])
         if mixed:
             return (
                 f"SQL adds {', '.join(mixed)} across {column} values. Each {column} is a separate "
                 f"series: group or partition by {column}, or filter to one."
             )
+    summed = summed_intensive(root, intensive)
+    if summed:
+        return (
+            f"SQL sums {', '.join(summed)}, an intensive measure such as a temperature: its rows do not add. "
+            "Average it within one series, weighting places by the area they represent."
+        )
+    for column, measured in sorted(intensive_series.items()):
+        mixed = cross_source_sums(root, measured, {column}, means=True)
+        if mixed:
+            return (
+                f"SQL averages {', '.join(mixed)} across {column} values. Each {column} is a separate "
+                f"series with its own scale: group or partition by {column}, or filter to one."
+            )
+    unweighted = (
+        unweighted_place_means(root, intensive, places.columns, places.marker, places.values) if places else []
+    )
+    if unweighted and places is not None:
+        return (
+            f"SQL averages {', '.join(unweighted)} across places with equal weight, but each place stands for a "
+            f"different area or sample. Weight it, as SUM({unweighted[0]} * {places.weight}) / SUM({places.weight}), "
+            f"or report each place by grouping by {', '.join(sorted(places.columns))}."
+        )
     filled = zero_filled(root, measures)
     if filled:
         return (
@@ -999,6 +1070,19 @@ def label_domain(table_ids: set[str], column: str) -> set[str] | None:
     return None
 
 
+def _single_profiled_values(refs: set[str], col: str) -> set[str]:
+    """Values of columns the profile found to hold exactly one value, such as geo_level 'country'.
+
+    The binder filters on that value (``national_geo_level``); the YAML keeps it in stats, not samples.
+    """
+    held: set[str] = set()
+    for ref in refs:
+        stats = (load_mart_table_schema(ref) or {}).get(f"{col}_value_stats")
+        if isinstance(stats, dict) and stats.get("distinct_count") == 1 and stats.get("min_value") is not None:
+            held.add(str(stats["min_value"]).strip().lower())
+    return held
+
+
 def validate_sql_value_samples(sql: str, table_ids: set[str] | None = None) -> str | None:
     """
     Check equality / IN string literals against the label domain of their column.
@@ -1034,7 +1118,7 @@ def validate_sql_value_samples(sql: str, table_ids: set[str] | None = None) -> s
         if not allowed:
             return True
         lit = literal.replace("''", "'").strip().lower()
-        if lit in {a.lower() for a in allowed}:
+        if lit in {a.lower() for a in allowed} or lit in _single_profiled_values(refs, col_l):
             return True
         domain = label_domain(refs, col_l)
         return domain is None or lit in domain

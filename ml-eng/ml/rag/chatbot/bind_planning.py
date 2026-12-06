@@ -66,11 +66,16 @@ def apply_time_policy(
     if not iso3s:
         return facets, {}
     phrase = str(facets.get("time_phrase") or "")
+    # Coverage is held per table and country, not per item: the table's newest year can be
+    # one the requested item lacks (Kenya's forest rows reach 2025, cropland 2023). A point
+    # lookup reads the latest years and leads with its newest row. A ranking keeps one year,
+    # so different years are never added together.
+    point_lookup = unstated and str(facets.get("job") or "").strip().lower() == "fact"
     window = resolve_relative_window(
         table_id,
         iso3s=iso3s,
         phrase=phrase,
-        series=wants_series(facets, query),
+        series=point_lookup or wants_series(facets, query),
     )
     record = window.to_dict()
     if unstated and window.start_year is not None and window.end_year is not None:

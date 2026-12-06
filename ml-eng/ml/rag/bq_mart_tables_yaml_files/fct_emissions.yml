@@ -5,6 +5,110 @@ source:
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Country × item × element × year
 entity_type: climate
+# value holds FAOSTAT emissions series told apart by metric (gas, sector, CO2eq basis). kt, kg, t, TJ
+# and ha add within one metric; per-capita, per-hectare, per-kg and percent rows do not. Animal
+# counts (An) are stocks.
+additive_columns: [value]
+# FAOSTAT lists totals and groups beside their own parts (Pesticides (total) and its classes),
+# so each item is its own series and different items are never added.
+series_columns: [metric, item_key]
+# An emissions question reads each source's sector totals in CO2 equivalent: for FAOSTAT, the
+# Emissions_totals dataset (AR5), one row per sector total (Agrifood systems, Farm gate, IPCC
+# Agriculture) and its parts. A new source is another entry under the basis.
+# labels lists the items the basis holds: an entity filter binds only one of them.
+measure_bases:
+  agrifood_emissions_co2eq:  # kt CO2eq (AR5); totals and their sub-sectors
+    sources:
+    - {source_natural_key: Unpivoted_FAOstat_africa_Climate_Change_Agrifood_systems_emissions_Totals_and_Indicators_Emissions_totals, metric: emissions_emissions_(co2eq)_(ar5), unit: kt}
+    labels:  # the only items this basis holds; an item filter binds no other label
+      item_key:
+      - "AFOLU"
+      - "Agricultural Soils"
+      - "Agrifood Systems Waste Disposal"
+      - "Agrifood systems"
+      - "All sectors with LULUCF"
+      - "All sectors without LULUCF"
+      - "Burning - Crop residues"
+      - "Crop Residues"
+      - "Drained organic soils"
+      - "Drained organic soils (CO2)"
+      - "Drained organic soils (N2O)"
+      - "Emissions from crops"
+      - "Emissions from livestock"
+      - "Emissions on agricultural land"
+      - "Energy"
+      - "Enteric Fermentation"
+      - "Farm gate"
+      - "Fertilizers Manufacturing"
+      - "Fires in humid tropical forests"
+      - "Fires in organic soils"
+      - "Food Household Consumption"
+      - "Food Packaging"
+      - "Food Processing"
+      - "Food Retail"
+      - "Food Transport"
+      - "Forest fires"
+      - "Forestland"
+      - "IPCC Agriculture"
+      - "IPPU"
+      - "LULUCF"
+      - "Land-use change"
+      - "Manure Management"
+      - "Manure applied to Soils"
+      - "Manure left on Pasture"
+      - "Net Forest conversion"
+      - "On-farm energy use"
+      - "Other"
+      - "Pesticides Manufacturing"
+      - "Pre- and post-production"
+      - "Rice Cultivation"
+      - "Savanna fires"
+      - "Synthetic Fertilizers"
+      - "Waste"
+  agrifood_emissions_ch4:  # kt of methane (CH4); totals and the sectors that emit it
+    sources:
+    - {source_natural_key: Unpivoted_FAOstat_africa_Climate_Change_Agrifood_systems_emissions_Totals_and_Indicators_Emissions_totals, metric: emissions_emissions_(ch4), unit: kt}
+    labels:  # the only items this basis holds; an item filter binds no other label
+      item_key:
+      - "AFOLU"
+      - "Agricultural Soils"
+      - "Agrifood Systems Waste Disposal"
+      - "Agrifood systems"
+      - "All sectors with LULUCF"
+      - "All sectors without LULUCF"
+      - "Burning - Crop residues"
+      - "Emissions from crops"
+      - "Emissions from livestock"
+      - "Emissions on agricultural land"
+      - "Energy"
+      - "Enteric Fermentation"
+      - "Farm gate"
+      - "Fires in humid tropical forests"
+      - "Fires in organic soils"
+      - "Food Household Consumption"
+      - "Food Packaging"
+      - "Food Processing"
+      - "Food Retail"
+      - "Food Transport"
+      - "Forest fires"
+      - "IPCC Agriculture"
+      - "IPPU"
+      - "LULUCF"
+      - "Land-use change"
+      - "Manure Management"
+      - "On-farm energy use"
+      - "Other"
+      - "Pesticides Manufacturing"
+      - "Pre- and post-production"
+      - "Rice Cultivation"
+      - "Savanna fires"
+      - "Waste"
+measure_conditions:
+  value: [unit, [kt, kg, t, TJ, ha, 1000 ha, An]]
+stock_measures:
+  value:
+    when: [unit, [An]]
+    periods: [year, as_of_date, date_key]
 columns:
 - name: emissions_key
   type: STRING
@@ -348,6 +452,195 @@ bind_spine:
   source_key: dim_source.organisation_name
   item_key: dim_item.item_name
   element_key: dim_element.element_name
+bind_spine_labels:
+  item_key:
+  - 'AFOLU'
+  - 'Agricultural Soils'
+  - 'Agrifood Systems Waste Disposal'
+  - 'Agrifood systems'
+  - 'All Animals'
+  - 'All Crops'
+  - 'All sectors with LULUCF'
+  - 'All sectors without LULUCF'
+  - 'Asses'
+  - 'Barley'
+  - 'Beans, dry'
+  - 'Buffalo'
+  - 'Burning - Crop residues'
+  - 'Camels'
+  - 'Camels and Llamas'
+  - 'Carbon stock change in forests'
+  - 'Cattle'
+  - 'Cattle, dairy'
+  - 'Cattle, non-dairy'
+  - 'Cereals excluding rice'
+  - 'Chickens'
+  - 'Chickens, broilers'
+  - 'Chickens, layers'
+  - 'Closed and open shrubland'
+  - 'Closed shrubland'
+  - 'Coal'
+  - 'Cold Chain F-Gas'
+  - 'Crop Residues'
+  - 'Cropland organic soils'
+  - 'Domestic Wastewater'
+  - 'Drained organic soils'
+  - 'Drained organic soils (CO2)'
+  - 'Drained organic soils (N2O)'
+  - 'Ducks'
+  - 'Electricity'
+  - 'Emissions from crops'
+  - 'Emissions from livestock'
+  - 'Emissions on agricultural land'
+  - 'Energy'
+  - 'Energy Use (Pre- and Post-Production)'
+  - 'Enteric Fermentation'
+  - 'Farm gate'
+  - 'Fertilizers Manufacturing'
+  - 'Fires in humid tropical forests'
+  - 'Fires in organic soils'
+  - 'Food Household Consumption'
+  - 'Food Packaging'
+  - 'Food Processing'
+  - 'Food Retail'
+  - 'Food Transport'
+  - 'Forest fires'
+  - 'Forestland'
+  - 'Goats'
+  - 'Grassland'
+  - 'Grassland organic soils'
+  - 'Hen eggs in shell, fresh'
+  - 'Horses'
+  - 'Humid tropical forest'
+  - 'IPCC Agriculture'
+  - 'IPPU'
+  - 'Industrial Wastewater'
+  - 'LULUCF'
+  - 'Land-use change'
+  - 'Maize (corn)'
+  - 'Manure Management'
+  - 'Manure applied to Soils'
+  - 'Manure left on Pasture'
+  - 'Meat of buffalo, fresh or chilled'
+  - 'Meat of cattle with the bone, fresh or chilled'
+  - 'Meat of chickens, fresh or chilled'
+  - 'Meat of goat, fresh or chilled'
+  - 'Meat of pig with the bone, fresh or chilled'
+  - 'Meat of sheep, fresh or chilled'
+  - 'Millet'
+  - 'Mules and Asses'
+  - 'Mules and hinnies'
+  - 'Natural gas'
+  - 'Net Forest conversion'
+  - 'Nutrient nitrogen N (total)'
+  - 'Oats'
+  - 'On-farm energy use'
+  - 'Open shrubland'
+  - 'Other'
+  - 'Other forest'
+  - 'Pesticides Manufacturing'
+  - 'Petroleum products'
+  - 'Potatoes'
+  - 'Poultry Birds'
+  - 'Pre- and post-production'
+  - 'Raw milk of buffalo'
+  - 'Raw milk of camel'
+  - 'Raw milk of cattle'
+  - 'Raw milk of goats'
+  - 'Raw milk of sheep'
+  - 'Rice'
+  - 'Rice Cultivation'
+  - 'Rye'
+  - 'Savanna'
+  - 'Savanna and woody savanna'
+  - 'Savanna fires'
+  - 'Sheep'
+  - 'Sheep and Goats'
+  - 'Solid Food Waste'
+  - 'Sorghum'
+  - 'Soya beans'
+  - 'Sugar cane'
+  - 'Swine'
+  - 'Swine, breeding'
+  - 'Swine, market'
+  - 'Synthetic Fertilizers'
+  - 'Total Energy'
+  - 'Total Energy (excl.eletricity & heat)'
+  - 'Turkeys'
+  - 'Waste'
+  - 'Wheat'
+  - 'Woody savanna'
+  element_key:
+  - 'Area'
+  - 'Area harvested'
+  - 'Burned Area'
+  - 'Burning crop residues (Biomass burned, dry matter)'
+  - 'Burning crop residues (Emissions CH4)'
+  - 'Burning crop residues (Emissions N2O)'
+  - 'Crop residues (Direct emissions N2O)'
+  - 'Crop residues (Emissions N2O)'
+  - 'Crop residues (Indirect emissions N2O)'
+  - 'Crop residues (N content)'
+  - 'Crops total (Emissions CH4)'
+  - 'Crops total (Emissions N2O)'
+  - 'Direct emissions (N2O)'
+  - 'Emissions (CH4)'
+  - 'Emissions (CO2)'
+  - 'Emissions (CO2eq) (AR5)'
+  - 'Emissions (CO2eq) from CH4 (AR5)'
+  - 'Emissions (CO2eq) from F-gases (AR5)'
+  - 'Emissions (CO2eq) from N2O (AR5)'
+  - 'Emissions (N2O)'
+  - 'Emissions (N2O) (Manure applied)'
+  - 'Emissions Share (CH4)'
+  - 'Emissions Share (CO2)'
+  - 'Emissions Share (CO2eq) (AR5)'
+  - 'Emissions Share (CO2eq) (AR5) (F-gases)'
+  - 'Emissions Share (N2O)'
+  - 'Emissions intensity'
+  - 'Emissions per area of agricultural land'
+  - 'Emissions per capita'
+  - 'Emissions per value of agricultural production'
+  - 'Energy Use (Coal)'
+  - 'Energy Use (Electricity)'
+  - 'Energy Use (Natural Gas, including LNG)'
+  - 'Energy Use (Total)'
+  - 'Energy use in agriculture'
+  - 'Enteric fermentation (Emissions CH4)'
+  - 'Indirect emissions (N2O that leaches) (Manure applied)'
+  - 'Indirect emissions (N2O that leaches) (Manure on pasture)'
+  - 'Indirect emissions (N2O that leaches) (Synthetic fertilizers)'
+  - 'Indirect emissions (N2O that volatilises) (Manure applied)'
+  - 'Indirect emissions (N2O that volatilises) (Manure on pasture)'
+  - 'Indirect emissions (N2O that volatilises) (Synthetic fertilizers)'
+  - 'Indirect emissions (N2O)'
+  - 'Livestock total (Emissions CH4)'
+  - 'Livestock total (Emissions N2O)'
+  - 'Manure applied to soils (Direct emissions N2O)'
+  - 'Manure applied to soils (Indirect emissions N2O)'
+  - 'Manure applied to soils (N content)'
+  - 'Manure applied to soils that leaches (N content)'
+  - 'Manure applied to soils that volatilises (N content)'
+  - 'Manure left on pasture (Direct emissions N2O)'
+  - 'Manure left on pasture (Emissions N2O)'
+  - 'Manure left on pasture (Indirect emissions N2O)'
+  - 'Manure left on pasture (N content)'
+  - 'Manure left on pasture that leaches (N content)'
+  - 'Manure left on pasture that volatilises (N content)'
+  - 'Manure management (Direct emissions N2O)'
+  - 'Manure management (Emissions CH4)'
+  - 'Manure management (Emissions N2O)'
+  - 'Manure management (Indirect emissions N2O)'
+  - 'Manure management (manure treated, N content)'
+  - 'Net emissions/removals (CO2) (Forest land)'
+  - 'Nitrogen fertilizer content applied that leaches'
+  - 'Nitrogen fertilizer content applied that volatilises'
+  - 'Production'
+  - 'Rice cultivation (Emissions CH4)'
+  - 'Stocks'
+  - 'Synthetic fertilizers (Agricultural use)'
+  - 'Synthetic fertilizers (Direct emissions N2O)'
+  - 'Synthetic fertilizers (Emissions N2O)'
 indicator_classes:
 - ENV
 business_questions_supported:

@@ -41,3 +41,22 @@ def test_maize_production_routes_prod_not_prc() -> None:
     assert mh is not None
     assert mh.measure.id == "production"
     assert sp.classes == ("PROD",)
+
+
+def test_a_measure_only_the_rewrite_names_is_not_routed() -> None:
+    """The decomposer rewrote "How much fertilizer did Kenya use?" as "... in agricultural production?";
+    production's 50 rows then outranked the nine nutrient rows."""
+    rewrite = "How much fertilizer did Kenya use in agricultural production?"
+    dec = {"geography": ["Kenya"], "entities": [], "domains": []}
+    sp = compile_supervisor_plan(rewrite, decomposition=dec, user_query="How much fertilizer did Kenya use?")
+    assert sp.classes == ("INP",) and "PROD" not in sp.secondary
+    asked = compile_supervisor_plan(rewrite, decomposition=dec, user_query=rewrite)
+    assert "PROD" in (*asked.classes, *asked.secondary)
+
+
+def test_a_translated_question_keeps_the_rewrites_measures() -> None:
+    sp = compile_supervisor_plan(
+        "How much fertilizer did Kenya use?", decomposition={"geography": ["Kenya"]},
+        user_query="Kenya ilitumia mbolea kiasi gani?",
+    )
+    assert sp.classes == ("INP",)

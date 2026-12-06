@@ -4,6 +4,14 @@ source:
   layer: mart_dev
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Country × indicator × sex × year
+# Roles for validate_measure_aggregation. value adds only on headcount rows (unit '1000 No').
+# '%' rows are shares, 'USD' rows value added per worker and 'No' rows mean weekly hours: report
+# them as stored, or recompute a share from headcounts. sex holds Total beside Female and Male,
+# so each sex is a separate series. Age bands sit beside their 15+ total under separate indicators.
+additive_columns: [value]
+series_columns: [sex]
+measure_conditions:
+  value: [unit, ['1000 No']]
 entity_type: socio_economic
 columns:
 - name: employment_key
@@ -436,3 +444,13 @@ bind_spine:
   item_key: dim_item.item_name
   element_key: dim_element.element_name
   sex_key: dim_sex.sex_label
+bind_spine_labels:
+  item_key:
+  - 'Population - Est. & Proj.'
+  element_key:
+  - 'Rural population'
+  - 'Total Population - Both sexes'
+  - 'Total Population - Female'
+  - 'Total Population - Male'
+  - 'Urban population'
+  - 'Value'

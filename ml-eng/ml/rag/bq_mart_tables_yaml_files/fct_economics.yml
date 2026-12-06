@@ -4,6 +4,16 @@ source:
   layer: mart_dev
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Country × item × element × measurement_form × year
+# Roles for validate_measure_aggregation. value adds only on money totals (million USD or million
+# SLC, one unit at a time). share_of_gdp rows are '%' shares and 'USD' rows are per capita: report
+# them as stored, or recompute a share from its totals. Current and constant prices restate the
+# same totals, so each measurement_form is a separate series.
+additive_columns: [value]
+# FAOSTAT lists totals and groups beside their own parts (Pesticides (total) and its classes),
+# so each item is its own series and different items are never added.
+series_columns: [measurement_form, item_key]
+measure_conditions:
+  value: [unit, ['million USD', 'million SLC']]
 entity_type: socio_economic
 columns:
 - name: economics_key
@@ -327,3 +337,52 @@ bind_spine:
   source_key: dim_source.organisation_name
   item_key: dim_item.item_name
   element_key: dim_element.element_name
+bind_spine_labels:
+  item_key:
+  - 'Consumption of Fixed Capital (Agriculture, Forestry and Fishing)'
+  - 'Gross Domestic Product'
+  - 'Gross Fixed Capital Formation'
+  - 'Gross Fixed Capital Formation (Agriculture, Forestry and Fishing)'
+  - 'Gross National Income'
+  - 'Gross Output (Agriculture)'
+  - 'Gross Output (Agriculture, Forestry and Fishing)'
+  - 'Net Capital Stocks (Agriculture, Forestry and Fishing)'
+  - 'Value Added (Agriculture)'
+  - 'Value Added (Agriculture, Forestry and Fishing)'
+  - 'Value Added (Manufacture of food and beverages)'
+  - 'Value Added (Manufacture of food, beverages and tobacco products)'
+  - 'Value Added (Manufacture of tobacco products)'
+  - 'Value Added (Total Manufacturing)'
+  element_key:
+  - 'Agriculture orientation index Standard Local Currency'
+  - 'Agriculture orientation index Standard Local Currency, 2015 prices'
+  - 'Agriculture orientation index US$'
+  - 'Agriculture orientation index US$, 2015 prices'
+  - 'Annual growth Standard Local Currency'
+  - 'Annual growth Standard Local Currency, 2015 prices'
+  - 'Annual growth US$'
+  - 'Annual growth US$ per capita'
+  - 'Annual growth US$ per capita, 2015 prices'
+  - 'Annual growth US$, 2015 prices'
+  - 'Ratio of Value Added (Agriculture, Forestry and Fishing) Standard Local Currency'
+  - 'Ratio of Value Added (Agriculture, Forestry and Fishing) US$'
+  - 'Share of GDP Standard Local Currency'
+  - 'Share of GDP Standard Local Currency, 2015 prices'
+  - 'Share of GDP US$'
+  - 'Share of GDP US$, 2015 prices'
+  - 'Share of Gross Fixed Capital Formation'
+  - 'Share of Gross Fixed Capital Formation US$'
+  - 'Share of Gross Fixed Capital Formation US$, 2015 prices'
+  - 'Share of Gross Fixed Capital Formation, 2015 prices'
+  - 'Share of Value Added (Total Manufacturing) Standard Local Currency'
+  - 'Share of Value Added (Total Manufacturing) US$'
+  - 'Share of Value Added Standard Local Currency'
+  - 'Share of Value Added Standard Local Currency, 2015 prices'
+  - 'Share of Value Added US$'
+  - 'Share of Value Added US$, 2015 prices'
+  - 'Value Standard Local Currency'
+  - 'Value Standard Local Currency, 2015 prices'
+  - 'Value US$'
+  - 'Value US$ per capita'
+  - 'Value US$ per capita, 2015 prices'
+  - 'Value US$, 2015 prices'

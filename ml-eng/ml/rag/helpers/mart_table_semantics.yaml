@@ -212,7 +212,7 @@ tables:
       - Land input intensity for a crop/item
     filtering_guidance:
       - Always filter input_grain — one fact covers land use, fertilizer, pesticide, and related grains
-      - Prefer this table over fct_fertilizer / fct_pesticide when unified inputs are available
+      - Filter metric and one unit before SUM; per-capita, per-hectare and percent rows do not add
       - Filter country_iso3 + year; JOIN dim_item / dim_element for item and element labels via spine
       - Never filter place_scope ARRAY with =
     sql_generation_hints:
@@ -223,8 +223,6 @@ tables:
         - {table: dim_geography, on: [geography_key], how: LEFT}
         - {table: dim_item, on: [item_key], how: LEFT}
         - {table: dim_element, on: [element_key], how: LEFT}
-      do_not_join:
-        - {table: fct_fertilizer, reason: Prefer fct_land_inputs with input_grain filter}
 
   agg_hdi_latest:
     indicator_classes: [HDI]

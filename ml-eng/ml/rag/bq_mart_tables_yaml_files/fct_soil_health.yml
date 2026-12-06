@@ -5,6 +5,13 @@ source:
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Point × property × depth × source
 entity_type: soil
+# Soil properties at points, with no unit: none adds. Each property, depth and source is its own series
+# (sources measure differently), and points on a latitude-longitude grid cover different areas.
+intensive_columns: [value]
+series_columns: [soil_property, depth, source_key]
+place_columns:
+  columns: [latitude, longitude]
+  weight: COS(latitude * ACOS(-1) / 180)
 columns:
 - name: soil_key
   type: STRING

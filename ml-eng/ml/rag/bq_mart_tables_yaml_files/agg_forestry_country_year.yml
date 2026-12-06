@@ -1,5 +1,8 @@
 table_name: opentrace-prod-5ga4.mart_dev.agg_forestry_country_year
-description: Country-year forestry averages by grain.
+description: >-
+  Country-year average of fct_forestry rows. Not served: its dbt model groups by item, grain
+  and unit but not metric, so 154,281 of its 164,502 multi-row groups average different flows
+  together, such as import value with export value. Forestry figures come from fct_forestry.
 source:
   layer: mart_dev
 profiled_at: '2026-09-05T16:30:41.711672+00:00'
@@ -215,5 +218,3 @@ bind_spine:
   geography_key: dim_geography.country_iso3
   source_key: dim_source.organisation_name
   item_key: dim_item.item_name
-indicator_classes:
-- FVC

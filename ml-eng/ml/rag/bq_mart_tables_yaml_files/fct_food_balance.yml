@@ -5,6 +5,19 @@ source:
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Country × item × element × year
 entity_type: food_security
+# value holds FAOSTAT food-balance elements: quantities (1000 t or t, by source) and calories add;
+# per-capita supplies (kcal/cap/d, g/cap/d, kg/cap) do not. Each element is its own series, and
+# opening stocks are counted at one moment. The wide columns each carry one element's quantity.
+additive_columns: [value, production, imports, exports, food, feed, losses]
+# FAOSTAT lists totals and groups beside their own parts (Pesticides (total) and its classes),
+# so each item is its own series and different items are never added.
+series_columns: [element, product_key]
+measure_conditions:
+  value: [unit, [1000 t, t, million Kcal]]
+stock_measures:
+  value:
+    when: [element, [Opening stocks]]
+    periods: [year, as_of_date, date_key]
 columns:
 - name: food_balance_key
   type: STRING
@@ -462,3 +475,34 @@ bind_spine:
   product_key: dim_product.product_name
   source_key: dim_source.organisation_name
   element_key: dim_element.element_name
+bind_spine_labels:
+  element_key:
+  - 'Calories/Year'
+  - 'Domestic supply quantity'
+  - 'Export quantity'
+  - 'Fat supply quantity (g/capita/day)'
+  - 'Fat supply quantity (t)'
+  - 'Fats/Year'
+  - 'Feed'
+  - 'Food'
+  - 'Food supply (kcal)'
+  - 'Food supply (kcal/capita/day)'
+  - 'Food supply quantity (g/capita/day)'
+  - 'Food supply quantity (kg/capita/yr)'
+  - 'Food supply quantity (tonnes)'
+  - 'Import quantity'
+  - 'Loss'
+  - 'Losses'
+  - 'Opening stocks'
+  - 'Other uses (non-food)'
+  - 'Processed'
+  - 'Processing'
+  - 'Production'
+  - 'Protein supply quantity (g/capita/day)'
+  - 'Protein supply quantity (t)'
+  - 'Proteins/Year'
+  - 'Residuals'
+  - 'Seed'
+  - 'Stock Variation'
+  - 'Total Population - Both sexes'
+  - 'Tourist consumption'

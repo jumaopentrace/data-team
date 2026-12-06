@@ -9,6 +9,7 @@ are never touched. Every decision carries a disclosure sentence for the answer.
 from __future__ import annotations
 
 import os
+from datetime import date
 from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
@@ -81,7 +82,8 @@ def resolve_relative_window(
             members=members,
         )
     common_start = max(span[0] for span in known.values())
-    common_end = min(span[1] for span in known.values())
+    # FAOSTAT emissions carry 2030 and 2050 projections: "newest" and "recent" mean observed years.
+    common_end = min(min(span[1] for span in known.values()), date.today().year)
     missing = sorted(iso for iso, span in members.items() if not span)
     if common_start > common_end:
         return CoverageWindow(

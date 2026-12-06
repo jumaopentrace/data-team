@@ -109,10 +109,24 @@ def _first_numeric(meta: dict[str, Any], keys: tuple[str, ...]) -> float | None:
 def metric_direction(
     prior: float | None,
     after: float | None,
+    *,
+    unit: str = "",
 ) -> tuple[str, float | None]:
-    """Derive trend direction from a prior/current value pair."""
+    """Derive trend direction from a prior/current value pair.
+
+    The magnitude is a percent change, except for a measure stored in percent: its change is
+    the difference in percentage points (reasoning-contracts compare.percentage_points).
+    """
     if prior is None or after is None:
         return "unknown", None
+    if unit.strip() == "%":
+        points = after - prior
+        if prior == 0:
+            return ("stable" if points == 0 else "increasing" if points > 0 else "decreasing"), points
+        pct = (after - prior) / abs(prior)
+        if abs(pct) <= _TREND_STABLE_THRESHOLD:
+            return "stable", points
+        return ("increasing" if after > prior else "decreasing"), points
     if prior == 0:
         return "unknown", None
     pct = (after - prior) / abs(prior)
@@ -136,6 +150,14 @@ def stamp_temporal_direction(meta: dict[str, Any]) -> dict[str, Any]:
 
 
 def _stamp_direction(out: dict[str, Any]) -> dict[str, Any]:
+    out = _stamp_direction_values(out)
+    if out.get("magnitude") is not None and str(out.get("unit") or "").strip() == "%":
+        out["magnitude_unit"] = "percentage points"
+    return out
+
+
+def _stamp_direction_values(out: dict[str, Any]) -> dict[str, Any]:
+    unit = str(out.get("unit") or "")
     try:
         curr = out.get("total_curr")
         prev = out.get("total_prev")
@@ -144,7 +166,7 @@ def _stamp_direction(out: dict[str, Any]) -> dict[str, Any]:
             prior_value = float(prev)
             out["value"] = value
             out["prior_value"] = prior_value
-            direction, magnitude = metric_direction(prior_value, value)
+            direction, magnitude = metric_direction(prior_value, value, unit=unit)
             out["direction"] = direction
             if magnitude is not None:
                 out["magnitude"] = magnitude
@@ -174,7 +196,7 @@ def _stamp_direction(out: dict[str, Any]) -> dict[str, Any]:
     prior_value = out.get("prior_value")
     if value is not None and prior_value is not None and out.get("direction") is None:
         try:
-            direction, magnitude = metric_direction(float(prior_value), float(value))
+            direction, magnitude = metric_direction(float(prior_value), float(value), unit=unit)
             out["direction"] = direction
             if magnitude is not None:
                 out["magnitude"] = magnitude

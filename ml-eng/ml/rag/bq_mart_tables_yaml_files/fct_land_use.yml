@@ -1,5 +1,9 @@
 table_name: opentrace-prod-5ga4.mart_dev.fct_land_use
-description: fct land use
+description: >-
+  fct land use. Not served: none of its 1,157,786 rows joins dim_land_use, and area holds seven
+  FAOSTAT datasets (land use and cover, livestock manure in kg of nitrogen, nutrient balance,
+  temperature change in degrees C, livestock patterns, bioenergy) with no metric or unit. The same
+  series come from fct_land_inputs, labelled by metric and unit.
 source:
   layer: mart_dev
 profiled_at: '2026-09-05T16:30:41.711672+00:00'
@@ -72,5 +76,3 @@ bind_spine:
   source_key: dim_source.organisation_name
   land_use_key: dim_land_use.land_use_code
   geo_key: dim_geography.country_iso3
-indicator_classes:
-- ENV

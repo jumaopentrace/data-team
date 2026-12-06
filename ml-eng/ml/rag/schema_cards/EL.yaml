@@ -6,8 +6,6 @@ tables:
   - fct_employment
   - fct_economics
   - fct_household
-  - agg_employment_country_year
-  - agg_economics_country_year
   - fct_population_dynamics
   - dim_indicator
   - dim_geography

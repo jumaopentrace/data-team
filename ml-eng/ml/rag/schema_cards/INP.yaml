@@ -5,25 +5,18 @@ default_table: fct_land_inputs
 tables:
 - fct_land_inputs
 - fct_machinery
-- fct_fertilizer
-- fct_pesticide
 joins_when_needed:
 - dim_geography
 - dim_source
 - dim_date
 - dim_item
 - dim_element
-- dim_product
-- dim_pest
-- dim_unit
 - gold_dim_geography
 - gold_dim_source
-- gold_dim_unit
 columns: {}
 hard_rules:
-- Prefer fct_land_inputs with input_grain filter for fertilizer/pesticide use and trade questions.
-- Do not use fct_fertilizer or fct_pesticide for country questions — use fct_land_inputs (legacy geo_key may not join dim_geography).
-- Do not invent fertilizer or pesticide product literals on legacy fct_fertilizer / fct_pesticide tables.
+- Use fct_land_inputs with input_grain and metric filters for fertilizer and pesticide use, land area and trade questions.
+- Filter one unit before SUM: tonnes, kg, 1000 ha and 1000 USD add; per-capita, per-hectare and percent rows do not.
 - Never filter geo_key with hash literals; bind countries via dim_geography or use fct_land_inputs country_iso3.
 exclude_prompt_columns:
 - geo_key

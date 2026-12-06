@@ -361,6 +361,7 @@ def test_subnational_question_without_subnational_data_is_served_nationally() ->
     assert _contract_for("Which counties in Kenya produce the most maize?").geo_grain == "admin2"
 
 
-def test_subnational_rainfall_says_grain_is_unsupported() -> None:
+def test_subnational_rainfall_says_the_measure_is_unsupported() -> None:
+    # The Mart holds no rainfall at any grain, so the gap is the measure, not the district grain.
     contract = _contract_for("Which districts in Malawi had the highest rainfall in 2023?")
-    assert (contract.geo_grain, contract.serve_status) == ("admin2", "unsupported_grain")
+    assert (contract.geo_grain, contract.serve_status) == ("admin2", "unsupported_measure")

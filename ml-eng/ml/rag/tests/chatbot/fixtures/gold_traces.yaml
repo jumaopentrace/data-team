@@ -19,7 +19,7 @@ traces:
     query: "Which districts in Malawi had the highest rainfall in 2023?"
     expect_measure: climate
     expect_geo_grain: admin2
-    expect_serve_status: unsupported_grain
+    expect_serve_status: unsupported_measure
 
   - id: rank_production
     query: "Which country produces the most maize?"

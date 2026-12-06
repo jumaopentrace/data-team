@@ -137,10 +137,16 @@ def test_schema_card_columns_grounded_in_table_yaml() -> None:
     assert not violations, "\n".join(violations)
 
 
-def test_every_fct_yaml_has_semantic_relationships() -> None:
-    """Every fct_* table with mart YAML must have a semantic rel entry."""
+def test_every_served_fct_yaml_has_semantic_relationships() -> None:
+    """Every fct_* table an indicator class serves must have a semantic rel entry.
+
+    Tables no class lists are not served (their YAML says why), so they carry no relationships.
+    """
+    served = {table for code in all_class_codes() for table in facts_for_class(code)}
     missing = sorted(
-        tid for tid in all_mart_table_ids() if tid.startswith("fct_") and tid not in SEMANTIC_RELATIONSHIPS
+        tid
+        for tid in all_mart_table_ids()
+        if tid.startswith("fct_") and tid in served and tid not in SEMANTIC_RELATIONSHIPS
     )
     assert not missing, f"fct_* tables missing SEMANTIC_RELATIONSHIPS: {missing}"
 
@@ -157,9 +163,7 @@ def _join_tables(table_id: str) -> set[str]:
 @pytest.mark.parametrize(
     ("table_id", "expected_dims"),
     [
-        ("fct_land_use", {"dim_land_use"}),
         ("fct_land_inputs", {"dim_item", "dim_element"}),
-        ("fct_pesticide", {"dim_pest", "dim_product", "dim_unit"}),
         ("fct_food_hazards", {"dim_disease"}),
         ("fct_forestry", {"dim_item", "dim_element"}),
         ("fct_emissions", {"dim_item", "dim_element"}),
