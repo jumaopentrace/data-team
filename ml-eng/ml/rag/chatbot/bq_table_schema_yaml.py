@@ -194,6 +194,23 @@ def bind_spine_map(table_id: str) -> dict[str, str]:
     return out
 
 
+def bind_spine_labels(table_id: str) -> dict[str, list[str]]:
+    """FK column → the dim labels this fact table holds, from its YAML ``bind_spine_labels``.
+
+    Shared dimensions (dim_item, dim_element) span every FAOSTAT domain, so a label must be
+    matched against the rows of this table, not the whole dimension.
+    """
+    schema = load_mart_table_schema(table_id) or {}
+    raw = schema.get("bind_spine_labels")
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        str(fk).strip(): [str(v).strip() for v in labels if str(v).strip()]
+        for fk, labels in raw.items()
+        if str(fk).strip() and isinstance(labels, list)
+    }
+
+
 _GRAIN_TOKEN_COLUMNS: dict[str, tuple[str, ...]] = {
     "country": ("country_iso3", "country_name", "geography_key", "geo_key", "area"),
     "area": ("country_iso3", "country_name", "geography_key", "geo_key", "area"),
@@ -284,6 +301,48 @@ def additive_columns(table_id: str) -> frozenset[str]:
     return frozenset(str(col).strip().lower() for col in raw if str(col).strip())
 
 
+def intensive_columns(table_id: str) -> frozenset[str]:
+    """Measures that never add, such as a temperature (YAML ``intensive_columns``).
+
+    They are averaged within one series, and across places only with area weights.
+    """
+    raw = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("intensive_columns") or []
+    return frozenset(str(col).strip().lower() for col in raw if str(col).strip())
+
+
+@dataclass(frozen=True)
+class PlaceColumns:
+    """How a table's places are named and weighted (YAML ``place_columns``).
+
+    ``columns`` together name one place. ``weight`` is the SQL expression that weights a place by the
+    area or sample it stands for. When ``marker`` is set, only rows whose ``marker`` column holds one of
+    ``values`` are places; other rows (a country series) have no coordinates.
+    """
+
+    columns: frozenset[str]
+    weight: str
+    marker: str = ""
+    values: frozenset[str] = frozenset()
+
+
+def place_columns(table_id: str) -> PlaceColumns | None:
+    """YAML ``place_columns: {columns: [...], weight: <sql>, when: [column, [values]]}``; ``when`` is optional."""
+    raw = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("place_columns")
+    if not isinstance(raw, dict) or not raw.get("columns") or not str(raw.get("weight") or "").strip():
+        return None
+    when = raw.get("when")
+    marker, values = "", frozenset()
+    if isinstance(when, list) and len(when) == 2:
+        listed = when[1] if isinstance(when[1], list) else [when[1]]
+        marker, values = str(when[0]).strip().lower(), frozenset(str(v).strip() for v in listed)
+    return PlaceColumns(
+        columns=frozenset(str(col).strip().lower() for col in raw["columns"]),
+        weight=str(raw["weight"]).strip(),
+        marker=marker,
+        values=values,
+    )
+
+
 def series_columns(table_id: str) -> frozenset[str]:
     """Columns whose values are separate series, such as IPC scenarios (YAML ``series_columns``).
 
@@ -293,17 +352,120 @@ def series_columns(table_id: str) -> frozenset[str]:
     return frozenset(str(col).strip().lower() for col in raw if str(col).strip())
 
 
-def measure_conditions(table_id: str) -> dict[str, tuple[str, str]]:
-    """Measure → (column, value) filter under which it is a quantity (YAML ``measure_conditions``).
+def series_leaf_filters(table_id: str) -> dict[str, tuple[str, re.Pattern[str]]]:
+    """Series column → (column, literal pattern) of a LIKE filter that keeps only leaf members.
 
-    Other rows of that column hold category codes, such as IPC phase numbers.
+    YAML ``series_leaf_filters``. FAOSTAT aggregates carry CPC codes starting with F, so
+    ``cpcv2 LIKE '01%'`` keeps primary crops and never a group beside its own members.
+    """
+    raw = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("series_leaf_filters") or {}
+    return {
+        str(col).strip().lower(): (str(spec["column"]).strip().lower(), re.compile(str(spec["pattern"])))
+        for col, spec in raw.items()
+        if isinstance(spec, dict) and spec.get("column") and spec.get("pattern")
+    }
+
+
+def measure_conditions(table_id: str) -> dict[str, tuple[str, frozenset[str]]]:
+    """Measure → (column, values) under which it is a quantity that adds (YAML ``measure_conditions``).
+
+    The YAML gives one value or a list. Other rows of that column hold category codes (IPC phase
+    numbers) or intensive values (shares, rates, means per person), which are not added or averaged.
     """
     raw = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("measure_conditions") or {}
-    return {
-        str(col).strip().lower(): (str(parts[0]).strip().lower(), str(parts[1]).strip())
-        for col, parts in raw.items()
-        if isinstance(parts, list) and len(parts) == 2
-    }
+    out: dict[str, tuple[str, frozenset[str]]] = {}
+    for col, parts in raw.items():
+        if isinstance(parts, list) and len(parts) == 2:
+            values = parts[1] if isinstance(parts[1], list) else [parts[1]]
+            out[str(col).strip().lower()] = (str(parts[0]).strip().lower(), frozenset(str(v).strip() for v in values))
+    return out
+
+
+def stock_measures(table_id: str) -> dict[str, tuple[str, frozenset[str], frozenset[str]]]:
+    """Measure → (column, values, period columns) for rows that are stocks (YAML ``stock_measures``).
+
+    A stock counts what exists at a reference instant, such as a livestock herd. Its rows are never
+    summed across periods: each period is reported, or averaged as an explicit mean.
+    """
+    raw = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("stock_measures") or {}
+    out: dict[str, tuple[str, frozenset[str], frozenset[str]]] = {}
+    for measure, spec in raw.items():
+        when = spec.get("when") if isinstance(spec, dict) else None
+        if isinstance(when, list) and len(when) == 2 and spec.get("periods"):
+            values = when[1] if isinstance(when[1], list) else [when[1]]
+            out[str(measure).strip().lower()] = (
+                str(when[0]).strip().lower(),
+                frozenset(str(v).strip() for v in values),
+                frozenset(str(p).strip().lower() for p in spec["periods"]),
+            )
+    return out
+
+
+_SOURCE_NATURAL_KEY = "source_natural_key"
+
+
+def measure_row_filters(table_id: str, measure_ids: list[str] | None) -> list[tuple[str, str]]:
+    """The equality filters a table declares for the first requested measure (YAML ``measure_row_filters``)."""
+    declared = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("measure_row_filters") or {}
+    for measure in _primary_measure_ids(measure_ids):
+        if isinstance(declared.get(measure), dict):
+            return [(str(col).strip(), str(val).strip()) for col, val in declared[measure].items()]
+    return []
+
+
+def measure_basis_predicates(table_id: str, measure_ids: list[str] | None) -> list[str]:
+    """SQL predicates for the rows of every source that measures the first requested measure's basis.
+
+    The measure names its basis (helpers/measure_catalogue.yaml ``basis``); the table lists, per
+    source, the column values that hold it (YAML ``measure_bases``). Every listed source is kept, so
+    each one is returned as its own attributed series. A column every source fills with the same
+    value is its own predicate; one that differs by source is a per-source OR group.
+    """
+    basis = _measure_basis(table_id, measure_ids)
+    if basis:
+        sources = [{str(k): str(v) for k, v in row.items()} for row in basis.get("sources") or [] if isinstance(row, dict)]
+        keys = [_SOURCE_NATURAL_KEY, *sorted({k for row in sources for k in row} - {_SOURCE_NATURAL_KEY})]
+        out: list[str] = []
+        names = [row[_SOURCE_NATURAL_KEY] for row in sources]
+        out.append(
+            f"{_SOURCE_NATURAL_KEY} = {_sql_literal(names[0])}" if len(names) == 1
+            else f"{_SOURCE_NATURAL_KEY} IN ({', '.join(_sql_literal(n) for n in names)})"
+        )
+        for key in keys[1:]:
+            values = {row.get(key) for row in sources}
+            if len(values) == 1 and None not in values:
+                out.append(f"{key} = {_sql_literal(values.pop())}")
+            else:
+                branches = [
+                    f"{_SOURCE_NATURAL_KEY} = {_sql_literal(row[_SOURCE_NATURAL_KEY])} AND {key} = {_sql_literal(row[key])}"
+                    for row in sources if key in row
+                ]
+                out.append("(" + " OR ".join(branches) + ")")
+        return out
+    return []
+
+
+def _measure_basis(table_id: str, measure_ids: list[str] | None) -> dict:
+    """The table's ``measure_bases`` entry for the first requested measure that names one."""
+    from ml.rag.chatbot.agri_measure_ontology import MEASURES
+
+    bases = (load_mart_table_schema(_strip_fqn(table_id).lower()) or {}).get("measure_bases") or {}
+    for measure in _primary_measure_ids(measure_ids):
+        spec = MEASURES.get(measure)
+        basis = bases.get(spec.basis) if spec and spec.basis else None
+        if isinstance(basis, dict) and basis.get("sources"):
+            return basis
+    return {}
+
+
+def measure_basis_labels(table_id: str, measure_ids: list[str] | None) -> dict[str, list[str]]:
+    """Dimension members the measure's basis holds, by FK (YAML ``measure_bases.<basis>.labels``).
+
+    A rewritten question can name a member of another series ("fertilizer use in agriculture"
+    names the land-use item Agriculture); binding it would empty the basis rows.
+    """
+    labels = _measure_basis(table_id, measure_ids).get("labels") or {}
+    return {str(fk): [str(v) for v in values] for fk, values in labels.items() if values}
 
 
 def ratio_columns(table_id: str) -> dict[str, tuple[str, str]]:
@@ -522,6 +684,22 @@ def _preferred_labels_from_entity_roles(
     return out
 
 
+_RESIDUAL_LABEL_RE = re.compile(r"\bn\.\s*e\.\s*[cs]\b|\bne[cs]\b", re.IGNORECASE)
+
+
+def _names_whole_label(label: str, blob: str) -> bool:
+    """A spine filter is a hard filter: the question must name every word of the label.
+
+    A residual category (``n.e.c.``, ``nes``) is what is left after the named items, so a
+    general word such as "fertilizer" never selects it.
+    """
+    if _RESIDUAL_LABEL_RE.search(label):
+        return False
+    said = {_canon_token(t) for t in _alnum_tokens(expand_speech_text(blob))}
+    words = [t for t in _alnum_tokens(label) if t not in _GENERIC_SAMPLE_TOKENS]
+    return bool(words) and all(_canon_token(t) in said for t in words)
+
+
 def compile_spine_entity_filters(
     table_id: str,
     *,
@@ -531,8 +709,11 @@ def compile_spine_entity_filters(
     skip_fks: set[str] | frozenset[str] | None = None,
     consumed_labels: list[str] | None = None,
     entity_roles: dict[str, list[str]] | list[tuple[str, list[str]]] | None = None,
+    held_labels: dict[str, list[str]] | None = None,
 ) -> list[tuple[str, str, str]]:
     """Match speech (or typed entity_roles) to bind_spine dim samples; emit FK subquery filters.
+
+    ``held_labels`` narrows an FK to the members a measure basis holds.
 
     Returns ``(fk_col, matched_label, sql_fragment)`` — at most one match per FK.
     Never invents literals: only YAML dim ``*_value_samples``.
@@ -557,6 +738,7 @@ def compile_spine_entity_filters(
         consumed_tokens.update(_alnum_tokens(lab))
 
     fact_cols = {name.lower() for name in _column_names(bare)}
+    held_labels = {**bind_spine_labels(bare), **(held_labels or {})}
     out: list[tuple[str, str, str]] = []
     for fk_col, dim_ref in sorted(spine.items()):
         fk = str(fk_col or "").strip()
@@ -573,7 +755,7 @@ def compile_spine_entity_filters(
             continue
         if fk_l.removesuffix("_key") in fact_cols or dim_col.lower() in fact_cols:
             continue
-        samples = column_samples_for_table(dim_table, dim_col)
+        samples = held_labels.get(fk) or column_samples_for_table(dim_table, dim_col)
         if not samples:
             continue
         sample_by_low = {str(s).strip().lower(): str(s).strip() for s in samples if str(s).strip()}
@@ -606,6 +788,8 @@ def compile_spine_entity_filters(
                 if cand_toks and cand_toks <= consumed_tokens:
                     continue
                 if not _short_token_sample_ok(cand_s, blob):
+                    continue
+                if not _names_whole_label(cand_s, blob):
                     continue
                 label = cand_s
                 break
@@ -1765,12 +1949,12 @@ _AGGREGATE_WORDS = frozenset({"food", "foods", "agricultural", "agriculture", "p
 def is_product_group_label(label: str) -> bool:
     """An aggregate such as ``Cereals, primary``, ``Cereals n.e.c.`` or ``Food``: only group words.
 
-    Groups resolve through their CPC prefix (``product_group_prefix``) or a basket, never by
+    Groups resolve through their CPC prefixes (``product_group_prefixes``) or a basket, never by
     name. ``Cashew nuts`` and ``Kiwi fruit`` name one product and are not groups.
     """
     tokens = [t.casefold() for t in _alnum_tokens(label)]
     words = [t for t in tokens if t not in _GROUP_LABEL_FILLER]
-    return bool(words) and all(t in _AGGREGATE_WORDS or product_group_prefix(t) for t in words)
+    return bool(words) and all(t in _AGGREGATE_WORDS or product_group_prefixes(t) for t in words)
 
 
 def _joined_canon(tokens: list[str]) -> str:
@@ -2116,6 +2300,11 @@ def compile_measure_filters(
 ) -> list[tuple[str, str]]:
     """Compile equality filters for measure discriminators bound to primary_measures."""
     bare = _strip_fqn(table_id).lower()
+    declared = measure_row_filters(bare, primary_measures)
+    if declared:
+        return declared
+    if measure_basis_predicates(bare, primary_measures):
+        return []
     samples_map = dict(value_samples_for_table(bare))
     schema = (_schema_loader_for(bare))(bare) or {}
     col_names = {
@@ -2260,6 +2449,7 @@ def compile_measure_filter_sql(
     ):
         if _IDENT_RE.match(col):
             parts.append(f"AND {col} = {_sql_literal(val)} ")
+    parts.extend(f"AND {predicate} " for predicate in measure_basis_predicates(table_id, primary_measures))
     return "".join(parts)
 
 
@@ -2422,7 +2612,7 @@ def compile_semantic_filter(
             measure_blob_text=mb,
             primary_measures=pm or None,
         )
-        if not filters:
+        if not filters and not measure_basis_predicates(table_id, pm or None):
             return None
         sql = compile_measure_filter_sql(
             table_id,
@@ -2541,7 +2731,10 @@ class TableBindContract:
     time_sql: str | None = None
     product_column: str | None = None
     product_literals: list[str] = field(default_factory=list)
-    product_group_prefix: str = ""
+    product_group_prefixes: list[str] = field(default_factory=list)
+    # A breakdown the question asks for, such as sex: each value is a separate series.
+    member_column: str = ""
+    member_literals: list[str] = field(default_factory=list)
     measure_columns: list[str] = field(default_factory=list)
     measure_filters: list[tuple[str, str]] = field(default_factory=list)
     spine_entity_filters: list[tuple[str, str]] = field(default_factory=list)
@@ -2574,7 +2767,9 @@ class TableBindContract:
             "time_sql": self.time_sql,
             "product_column": self.product_column,
             "product_literals": list(self.product_literals),
-            "product_group_prefix": self.product_group_prefix,
+            "product_group_prefixes": list(self.product_group_prefixes),
+            "member_column": self.member_column,
+            "member_literals": list(self.member_literals),
             "measure_columns": list(self.measure_columns),
             "measure_filters": [[c, v] for c, v in self.measure_filters],
             "spine_entity_filters": [[fk, lab] for fk, lab in self.spine_entity_filters],
@@ -2606,7 +2801,9 @@ class TableBindContract:
             time_sql=str(raw.get("time_sql") or "") or None,
             product_column=str(raw.get("product_column") or "") or None,
             product_literals=[str(x) for x in (raw.get("product_literals") or []) if str(x).strip()],
-            product_group_prefix=str(raw.get("product_group_prefix") or ""),
+            product_group_prefixes=[str(p) for p in raw.get("product_group_prefixes") or []],
+            member_column=str(raw.get("member_column") or ""),
+            member_literals=[str(x) for x in (raw.get("member_literals") or []) if str(x).strip()],
             measure_columns=[str(x) for x in (raw.get("measure_columns") or []) if str(x).strip()],
             measure_filters=measure_filters,
             spine_entity_filters=spine_entity_filters,
@@ -2875,15 +3072,18 @@ def compile_table_bind_contract(
     if prod_clause and prod_clause.sql.strip():
         parts.append(prod_clause.sql.strip())
         provenance["product"] = "question" if match_value_samples(query, product_literals) else "resolved_request"
-    group_prefix = str(dec.get("product_group_prefix") or "") if product_discovery else ""
-    if group_prefix and re.fullmatch(r"01[1-9]?", group_prefix) and pcol:
-        # The dimension contains both primary crops and animal/processed goods.
-        # Normalize FAOSTAT's optional spreadsheet quote before matching CPC.
-        group_filter = f"REGEXP_REPLACE(cpcv2, r'^[^0-9]+', '') LIKE '{group_prefix}%'"
+    group_prefixes = [
+        str(prefix) for prefix in (dec.get("product_group_prefixes") or [])
+        if re.fullmatch(r"0[12][1-9]?|211", str(prefix))
+    ] if product_discovery else []
+    if group_prefixes and pcol:
+        # The dimension holds crops, animals, animal products and processed goods.
+        # Normalize FAOSTAT's optional spreadsheet quote (and its F total codes) before matching CPC.
+        group_filter = " OR ".join(f"REGEXP_REPLACE(cpcv2, r'^[^0-9]+', '') LIKE '{prefix}%'" for prefix in group_prefixes)
         parts.append(
             f"AND {pcol} IN (SELECT product_key FROM `{proj}.{ds}.dim_product` WHERE {group_filter})"
         )
-        provenance["product_group"] = f"CPC v2:{group_prefix}"
+        provenance["product_group"] = f"CPC v2:{','.join(group_prefixes)}"
 
     roles_raw = dec.get("entity_roles")
     entity_roles: dict[str, list[str]] | None = None
@@ -2907,6 +3107,7 @@ def compile_table_bind_contract(
         dataset=ds,
         consumed_labels=product_literals,
         entity_roles=entity_roles,
+        held_labels=measure_basis_labels(bare, primary_measures),
     )
     spine_entity_filters = [(fk, lab) for fk, lab, _sql in spine_hits]
     for _fk, _lab, sql in spine_hits:
@@ -2927,6 +3128,8 @@ def compile_table_bind_contract(
         measure_blob_text=mb,
         primary_measures=primary_measures,
     )
+    member_column = ""
+    member_literals: list[str] = []
     if employment_share_binding:
         tcol = "year"
         # Use one denominator and one national total across all comparison years.
@@ -2934,9 +3137,22 @@ def compile_table_bind_contract(
         measure_filters = [
             ("indicator", "Agriculture value added per worker (constant 2015 US$)" if labour_productivity
              else "Share of employment in agriculture in total employment - ILO Modelled Estimates"),
-            ("sex", "Total"),
             ("unit", "USD" if labour_productivity else "%"),
         ]
+        if "sex" in (dec.get("breakdown") or []):
+            # Women and men are separate series; the Total is not one of them.
+            member_column, member_literals = "sex", ["Female", "Male"]
+            parts.append(f"AND sex IN ({', '.join(_sql_literal(v) for v in member_literals)})")
+        else:
+            measure_filters.insert(1, ("sex", "Total"))
+        parts.extend(f"AND {column} = {_sql_literal(value)}" for column, value in measure_filters)
+        provenance["measure"] = "resolved_request"
+    elif basis_predicates := measure_basis_predicates(bare, primary_measures):
+        # Every source whose rows measure this basis (YAML measure_bases), each its own series.
+        parts.extend(f"AND {predicate}" for predicate in basis_predicates)
+        provenance["measure"] = "resolved_request"
+    elif measure_row_filters(bare, primary_measures):
+        # The table declares the rows that hold this measure (YAML measure_row_filters).
         parts.extend(f"AND {column} = {_sql_literal(value)}" for column, value in measure_filters)
         provenance["measure"] = "resolved_request"
     elif meas_clause and meas_clause.sql.strip():
@@ -2964,7 +3180,9 @@ def compile_table_bind_contract(
         time_sql=time_sql,
         product_column=pcol,
         product_literals=product_literals,
-        product_group_prefix=group_prefix,
+        product_group_prefixes=group_prefixes,
+        member_column=member_column,
+        member_literals=member_literals,
         measure_columns=measure_cols,
         measure_filters=measure_filters,
         spine_entity_filters=spine_entity_filters,
@@ -2990,11 +3208,13 @@ def match_product_samples(table_id: str, blob: str) -> list[str]:
     return labels
 
 
-def product_group_prefix(query: str) -> str:
-    """Resolve a requested group to the CPC v2 hierarchy stored in dim_product.
+def product_group_prefixes(query: str) -> tuple[str, ...]:
+    """Resolve each requested group to the CPC v2 hierarchy stored in dim_product.
 
     UNSD hierarchy: https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/1073/01
     Group filters use catalog codes, never an invented list of representative crops.
+    Livestock is division 02 (live animals, milk, eggs, wool, hides) with meat (211).
+    FAOSTAT totals such as ``Cattle and Buffaloes`` carry ``F`` codes and are never members.
     """
     text = fold_accents(query).casefold()
     groups = (
@@ -3008,10 +3228,11 @@ def product_group_prefix(query: str) -> str:
         (r"\bsugar crops\b|\bplantes sucrieres\b", "018"),
         (r"\bfibre crops\b|\bfiber crops\b|\bforage\b", "019"),
     )
-    for pattern, prefix in groups:
-        if re.search(pattern, text):
-            return prefix
-    return "01" if re.search(r"\bcrops?\b|\bcultures\b", text) else ""
+    crops = [prefix for pattern, prefix in groups if re.search(pattern, text)]
+    if not crops and re.search(r"\bcrops?\b|\bcultures\b", text):
+        crops = ["01"]
+    livestock = ["02", "211"] if re.search(r"\blivestock\b|\banimal products\b|\bbetail\b", text) else []
+    return (*crops, *livestock)
 
 
 def default_discriminator_value(

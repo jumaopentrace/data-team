@@ -81,7 +81,7 @@ _DIAGNOSE_RE = re.compile(r"\b(why|driver|drivers|cause|causes|because|explain)\
 _BRIEF_RE = re.compile(r"\b(brief|report|briefing|digest|summary\s+report)\b", re.IGNORECASE)
 _SEX_BREAKDOWN_RE = re.compile(
     r"\b(by\s+(?:men\s+and\s+women|women\s+and\s+men|sex|gender)|"
-    r"gender[- ]disaggregated|male\s+and\s+female|men\s+and\s+women)\b",
+    r"gender[- ]disaggregated|male\s+and\s+female|female\s+and\s+male|men\s+and\s+women|women\s+and\s+men)\b",
     re.IGNORECASE,
 )
 _URBAN_RURAL_RE = re.compile(r"\b(by\s+)?(urban|rural|urban/rural)\b", re.IGNORECASE)

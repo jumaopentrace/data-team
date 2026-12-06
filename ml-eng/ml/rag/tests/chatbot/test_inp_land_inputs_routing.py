@@ -27,8 +27,8 @@ def test_inp_schema_card_defaults_to_land_inputs() -> None:
     assert card.get("default_table") == "fct_land_inputs"
     tables = [str(t) for t in (card.get("tables") or [])]
     assert tables[0] == "fct_land_inputs"
-    assert tables.index("fct_land_inputs") < tables.index("fct_fertilizer")
-    assert tables.index("fct_land_inputs") < tables.index("fct_pesticide")
+    # fct_fertilizer and fct_pesticide repeat rows and are not served (plan slice A4 step 6).
+    assert "fct_fertilizer" not in tables and "fct_pesticide" not in tables
     rules = "\n".join(str(r) for r in (card.get("hard_rules") or []))
     assert "fct_land_inputs" in rules
     assert "geo_key" in rules.lower() or "Never filter geo_key" in rules

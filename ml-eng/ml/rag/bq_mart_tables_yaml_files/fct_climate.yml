@@ -6,6 +6,17 @@ profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: point_obs | country_model
 grain_columns: [country_iso3, metric, indicator_key, climate_grain, as_of_date, source_key]
 entity_type: climate
+# value is a temperature (ERA5 temperature_2m, kelvin), a noon irradiance (NASA POWER) or a Climate
+# Watch scenario figure, told apart by metric; none of them adds. Each metric is its own series, and
+# the same grid is stored at geo_level country and city. Grid points cover different areas, so a
+# country mean weights them by area (reasoning-contracts.yaml: operations.aggregate.intensive,
+# operations.aggregate.rainfall). There is no rainfall or precipitation metric.
+intensive_columns: [value]
+series_columns: [metric, geo_level]
+place_columns:
+  columns: [latitude, longitude]
+  weight: COS(latitude * ACOS(-1) / 180)
+  when: [climate_grain, [point_obs]]
 columns:
 - name: climate_key
   type: STRING

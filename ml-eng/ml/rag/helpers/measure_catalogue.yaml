@@ -1,0 +1,1023 @@
+# Measure catalogue: what the system can be asked for, and how a request reaches the warehouse.
+#
+# Adding an indicator is a data change here, not a code change:
+#   aliases          words that request the measure (multi-word aliases score higher)
+#   requires_words   regex that must occur in the request (fertilizer imports need an import word)
+#   excludes_words   regex that must not occur (fertilizer use is not asked as an import)
+#   candidate_tables warehouse tables that serve it; each declares its rows in its table YAML
+#   basis            what the rows measure (fertilizer_nutrient_use). Each table lists, per
+#                    source, the rows that measure it (table YAML measure_bases), so a new
+#                    source joins the measure as its own attributed series.
+#   indicators       reference indicator IDs (docs/reasoning-ontology/vocabulary.ttl). The
+#                    214 sub-indicator IDs are added here once their workbook is in the repo.
+#   indicator_classes warehouse classes (helpers/mart_indicator_classes.yaml)
+# Domains map to measures in docs/reasoning-ontology/domain-coverage.yaml.
+# `priority` breaks alias-score ties: earlier is more specific. Measures absent from it are
+# never chosen by alias score (they are reached by other routes).
+measures:
+  labour_productivity:
+    aliases:
+    - agricultural productivity
+    - agriculture productivity
+    - labour productivity
+    - labor productivity
+    - value added per worker
+    - output per worker
+    - productivity
+    corpus_domains:
+    - Agricultural Economics
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - employment
+    candidate_tables:
+    - fct_employment
+    filter_hints: Agriculture value added per worker (constant 2015 US$); sex='Total'; unit='USD'
+    default_task_mode: analytical
+    notes: Sector labour productivity, not crop yield, physical output or farm income.
+    indicator_classes:
+    - EL
+    figure_units:
+    - usd_per_worker
+    indicators:
+    - ind:labour_productivity
+  production:
+    aliases:
+    - production
+    - output
+    - harvest volume
+    - tonnes produced
+    - produced
+    - produces
+    - produce
+    - produce the most
+    corpus_domains:
+    - Agricultural Production & Yield
+    - agriculture
+    bq_index_domains:
+    - production
+    - faostat
+    candidate_tables:
+    - agg_production_country_year
+    - fct_production
+    filter_hints: production_grain='physical'; filter metric/element; country_iso3; year; never mix with fct_yield
+    crop_required: true
+    indicator_classes:
+    - PROD
+    figure_units:
+    - mass
+    indicators:
+    - ind:production_quantity
+  yield:
+    aliases:
+    - yield
+    - yields
+    - productivity
+    - t/ha
+    - tonnes per hectare
+    - tons per hectare
+    corpus_domains:
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - production
+    candidate_tables:
+    - fct_yield
+    filter_hints: fct_yield FNID-season grain; harvest_year/season_key; never fct_production for subnational yield
+    crop_required: true
+    indicator_classes:
+    - PROD
+    figure_units:
+    - t_per_ha
+    indicators:
+    - ind:yield
+  area_harvested:
+    aliases:
+    - area harvested
+    - harvested area
+    - hectares harvested
+    - harvested hectares
+    - land harvested
+    - harvested land
+    corpus_domains:
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - production
+    - faostat
+    candidate_tables:
+    - agg_production_country_year
+    filter_hints: FAOSTAT country-year area_harvested (ha); not cropland, land use or protected area
+    crop_required: true
+    indicator_classes:
+    - PROD
+    figure_units:
+    - ha
+    indicators:
+    - ind:harvested_area
+  trade:
+    aliases:
+    - export
+    - exports
+    - exporting
+    - import
+    - imports
+    - importing
+    - trade
+    - traded
+    - export volume
+    - import volume
+    corpus_domains:
+    - Agricultural International Trade (Exports & Imports)
+    bq_index_domains:
+    - trade
+    - fvc
+    candidate_tables:
+    - fct_trade
+    filter_hints: filter trade_grain; Import/Export — use fct_trade not fct_production
+    crop_required: true
+    indicator_classes:
+    - FVC
+    figure_units:
+    - mass
+    - usd
+    excludes_words: \b(?:fertili[sz]ers?|urea|dap|npk|ammonium|superphosphates?|potash|phosphate rock)\b
+  food_balance:
+    aliases:
+    - food balance
+    - food balance sheet
+    - fbs
+    - consumption
+    - domestic supply
+    - import dependency
+    - self-sufficiency
+    corpus_domains:
+    - Agricultural Nutrition & Food Security
+    bq_index_domains:
+    - food_balance
+    - fvc
+    candidate_tables:
+    - fct_food_balance
+    filter_hints: production vs imports vs consumption; country_iso3; year
+    default_task_mode: analytical
+    indicator_classes:
+    - FVC
+    - PROD
+  protected_area:
+    aliases:
+    - protected area
+    - protected areas
+    - wdpa
+    - protected planet
+    - terrestrial protected
+    - national park
+    - park coverage
+    corpus_domains:
+    - Land Use & Soil Health
+    - Agricultural Environmental & Climate
+    bq_index_domains:
+    - protected
+    - biodiversity
+    candidate_tables:
+    - fct_protected_areas
+    filter_hints: WDPA terrestrial protected area; never fertilizer/pesticide/machinery
+    default_task_mode: analytical
+    indicator_classes:
+    - ENV
+    - BIO
+    figure_units:
+    - percent
+    - km2
+    - ha
+  market_price:
+    aliases:
+    - price
+    - prices
+    - priced
+    - retail price
+    - retail prices
+    - market price
+    - farm gate
+    - commodity price
+    - producer price
+    - expensive
+    - cheaper
+    - cheapest
+    - volatile
+    - volatility
+    corpus_domains:
+    - Agricultural Economics
+    - Agricultural Food Systems & Value Chain
+    - Agricultural Market Access & Infrastructure
+    bq_index_domains:
+    - prices
+    - fvc
+    candidate_tables:
+    - fct_prices
+    filter_hints: filter price_source (fews/wfp/faostat) and price_type; country_iso3; month 1-12
+    crop_required: true
+    recency_tier: near_term
+    indicator_classes:
+    - PRC
+    - FVC
+    figure_units:
+    - price
+    indicators:
+    - ind:retail_price
+  food_security_ipc:
+    aliases:
+    - ipc
+    - food insecurity
+    - food security
+    - food security phase
+    - famine risk
+    - crisis phase
+    - humanitarian food
+    corpus_domains:
+    - Agricultural Nutrition & Food Security
+    - Agricultural Humanitarian & Agricultural Emergency
+    bq_index_domains:
+    - food_security
+    - fews
+    candidate_tables:
+    - fct_food_security
+    - fct_humanitarian
+    filter_hints: measure_type population vs classification — never union; IPC/FEWS spine
+    default_task_mode: briefing
+    recency_tier: live
+    companions:
+    - market_price
+    - production
+    indicator_classes:
+    - FS
+    figure_units:
+    - people
+    indicators:
+    - ind:ipc3plus_population
+    - ind:ipc_phase
+  climate:
+    aliases:
+    - rainfall
+    - rainy season
+    - precipitation
+    - temperature
+    - drought
+    - weather
+    - climate
+    corpus_domains:
+    - Agricultural Environmental & Climate
+    bq_index_domains:
+    - climate
+    candidate_tables:
+    - fct_climate
+    filter_hints: filter climate_grain; JOIN dim_indicator for named series; country_iso3
+    recency_tier: near_term
+    indicator_classes:
+    - CLIM
+    figure_units:
+    - mm
+    - celsius
+  soil:
+    aliases:
+    - soil
+    - organic matter
+    - fertility
+    - soil health
+    - nutrients
+    - degradation
+    - soil organic
+    corpus_domains:
+    - Land Use & Soil Health
+    bq_index_domains:
+    - soil_and_land
+    candidate_tables:
+    - fct_soil_health
+    - fct_land_degradation
+    - fct_land_inputs
+    filter_hints: iSDA vs ISRIC source_key; input_grain on land_inputs
+    indicator_classes:
+    - SOIL
+    - INP
+  socio_economic:
+    aliases:
+    - economy
+    - economies
+    - development
+    - population
+    corpus_domains:
+    - Agricultural Economics
+    - Agricultural Policy & Institutional
+    bq_index_domains:
+    - socio_economic
+    - hdi
+    candidate_tables:
+    - fct_hdi
+    - fct_economics
+    - agg_hdi_latest
+    filter_hints: GDP/HDI macro; country_iso3 + year
+    default_task_mode: analytical
+    indicator_classes:
+    - EL
+    - HDI
+  employment_share:
+    aliases:
+    - employment
+    - employment share
+    - share of employment
+    - agricultural employment
+    - employment in agriculture
+    - agricultural employment share
+    - share of workers in agriculture
+    - labour in agriculture
+    - labor in agriculture
+    corpus_domains:
+    - Agricultural Economics
+    bq_index_domains:
+    - socio_economic
+    candidate_tables:
+    - fct_employment
+    filter_hints: fct_employment; filter unit='%' and indicator for agriculture share; sex when requested
+    indicator_classes:
+    - EL
+    figure_units:
+    - percent
+    indicators:
+    - ind:agricultural_employment_share
+    - ind:agrifood_employment_share
+  hdi:
+    aliases:
+    - hdi
+    - human development index
+    - human development
+    corpus_domains:
+    - Agricultural Economics
+    bq_index_domains:
+    - hdi
+    - socio_economic
+    candidate_tables:
+    - fct_hdi
+    - agg_hdi_latest
+    filter_hints: country_iso3 + year
+    indicator_classes:
+    - HDI
+  gdp:
+    aliases:
+    - gdp
+    - gross domestic product
+    - economy size
+    corpus_domains:
+    - Agricultural Economics
+    bq_index_domains:
+    - socio_economic
+    candidate_tables:
+    - fct_economics
+    filter_hints: measurement_form for share vs current USD; country_iso3 + year
+    indicator_classes:
+    - EL
+    figure_units:
+    - usd
+  rainfall:
+    aliases:
+    - rainfall
+    - rain
+    - precipitation
+    - rainfall anomaly
+    - climate rainfall
+    corpus_domains:
+    - Climate & Weather
+    bq_index_domains:
+    - climate
+    candidate_tables: []
+    filter_hints: National climate tables only; admin2 rainfall not in mart
+    recency_tier: near_term
+    indicator_classes:
+    - CLIM
+    figure_units:
+    - mm
+    indicators:
+    - ind:rainfall_total
+  investment:
+    aliases:
+    - asti
+    - r&d spend
+    - agri finance
+    - agricultural research spending
+    - investment in agriculture research
+    corpus_domains:
+    - Agricultural Investment Readiness & Enterprise
+    - Agricultural Technology & Innovation
+    bq_index_domains:
+    - research
+    candidate_tables:
+    - fct_research_expenditure
+    - fct_investment
+    - fct_researchers
+    filter_hints: ASTI/research expenditure; JOIN dim_indicator
+    default_task_mode: analytical
+    recency_tier: near_term
+    indicator_classes:
+    - RES
+    figure_units:
+    - usd
+  investor_best_country:
+    aliases:
+    - best country for agricultural investment
+    - best african country for agricultural investment
+    - best country for agri investment
+    - agri investment attractiveness
+    - where to invest in agri
+    - where to invest in agriculture
+    - agricultural investment
+    - best for agricultural investment
+    - best for agri investment
+    corpus_domains:
+    - Agricultural Investment Readiness & Enterprise
+    - Agricultural Economics
+    - Agricultural Production & Yield
+    - Agricultural International Trade (Exports & Imports)
+    - Agricultural Market Access & Infrastructure
+    bq_index_domains:
+    - production
+    - socio_economic
+    - trade
+    - prices
+    candidate_tables:
+    - fct_production
+    - fct_trade
+    - fct_economics
+    - fct_research_expenditure
+    - fct_prices
+    - fct_food_security
+    filter_hints: multi-signal continental country ranking; crop optional; country is the answer — do not ask which
+      country
+    geography_required: false
+    country_is_answer: true
+    default_task_mode: analytical
+    recency_tier: near_term
+    companions:
+    - production
+    - trade
+    - socio_economic
+    - investment
+    - market_price
+    - food_security_ipc
+    notes: Composite investment attractiveness across African countries
+    indicator_classes:
+    - PROD
+    - EL
+    - FVC
+    - FS
+    - RES
+  fertilizer_use:
+    aliases:
+    - fertilizer use
+    - fertiliser use
+    - fertilizer
+    - fertiliser
+    - fertilizers
+    - fertilisers
+    - nitrogen fertilizer
+    - nitrogen fertiliser
+    - phosphate fertilizer
+    - potash fertilizer
+    - nutrient use
+    corpus_domains:
+    - Land Use & Soil Health
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - faostat
+    - inputs
+    candidate_tables:
+    - fct_land_inputs
+    filter_hints: 'FAOSTAT fertilizers by nutrient: agricultural use in tonnes of nitrogen (N), phosphate (P2O5)
+      and potash (K2O)'
+    notes: Each nutrient is its own series. Product tonnages count the same fertilizer by product weight and are
+      a separate measure.
+    indicator_classes:
+    - INP
+    figure_units:
+    - mass
+    basis: fertilizer_nutrient_use
+    excludes_words: \b(?:import|export)(?:s|ed|ing)?\b
+  fertilizer_product_use:
+    aliases:
+    - fertilizer products
+    - fertiliser products
+    - fertilizer product
+    - fertiliser product
+    - urea
+    - urea fertilizer
+    - urea fertiliser
+    - diammonium phosphate
+    - dap
+    - dap fertilizer
+    - dap fertiliser
+    - npk fertilizer
+    - npk fertiliser
+    - npk fertilizers
+    - npk fertilisers
+    - calcium ammonium nitrate
+    - ammonium nitrate
+    - ammonium sulphate
+    - ammonium sulfate
+    - monoammonium phosphate
+    - muriate of potash
+    - potassium chloride
+    - sulphate of potash
+    - potassium sulphate
+    - superphosphate
+    - superphosphates
+    - phosphate rock
+    corpus_domains:
+    - Land Use & Soil Health
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - faostat
+    - inputs
+    candidate_tables:
+    - fct_land_inputs
+    filter_hints: 'FAOSTAT fertilizers by product: agricultural use in tonnes of product, such as urea, DAP, CAN
+      and NPK'
+    notes: Each product is its own series, weighed as product, not nutrient.
+    indicator_classes:
+    - INP
+    figure_units:
+    - mass
+    basis: fertilizer_product_use
+    excludes_words: \b(?:import|export)(?:s|ed|ing)?\b
+  fertilizer_imports:
+    aliases:
+    - fertilizer
+    - fertiliser
+    - fertilizers
+    - fertilisers
+    - fertilizer imports
+    - fertiliser imports
+    corpus_domains:
+    - Land Use & Soil Health
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - faostat
+    - inputs
+    candidate_tables:
+    - fct_land_inputs
+    filter_hints: 'FAOSTAT fertilizers by nutrient: import quantity in tonnes of nitrogen (N), phosphate (P2O5)
+      and potash (K2O)'
+    notes: Each nutrient is its own series. Imports by product and by partner country are separate datasets.
+    indicator_classes:
+    - INP
+    figure_units:
+    - mass
+    basis: fertilizer_nutrient_imports
+    requires_words: \bimport(?:s|ed|ing)?\b
+  fertilizer_exports:
+    aliases:
+    - fertilizer
+    - fertiliser
+    - fertilizers
+    - fertilisers
+    - fertilizer exports
+    - fertiliser exports
+    corpus_domains:
+    - Land Use & Soil Health
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - faostat
+    - inputs
+    candidate_tables:
+    - fct_land_inputs
+    filter_hints: 'FAOSTAT fertilizers by nutrient: export quantity in tonnes of nitrogen (N), phosphate (P2O5)
+      and potash (K2O)'
+    notes: Each nutrient is its own series. Exports by product and by partner country are separate datasets.
+    indicator_classes:
+    - INP
+    figure_units:
+    - mass
+    basis: fertilizer_nutrient_exports
+    requires_words: \bexport(?:s|ed|ing)?\b
+  fertilizer_product_imports:
+    aliases:
+    - fertilizer products
+    - fertiliser products
+    - fertilizer product
+    - fertiliser product
+    - urea
+    - urea fertilizer
+    - urea fertiliser
+    - diammonium phosphate
+    - dap
+    - dap fertilizer
+    - dap fertiliser
+    - npk fertilizer
+    - npk fertiliser
+    - npk fertilizers
+    - npk fertilisers
+    - calcium ammonium nitrate
+    - ammonium nitrate
+    - ammonium sulphate
+    - ammonium sulfate
+    - monoammonium phosphate
+    - muriate of potash
+    - potassium chloride
+    - sulphate of potash
+    - potassium sulphate
+    - superphosphate
+    - superphosphates
+    - phosphate rock
+    corpus_domains:
+    - Land Use & Soil Health
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - faostat
+    - inputs
+    candidate_tables:
+    - fct_land_inputs
+    filter_hints: 'FAOSTAT fertilizers by product: import quantity in tonnes of product, such as urea, DAP, CAN
+      and NPK'
+    notes: Each product is its own series, weighed as product, not nutrient. Chosen over crop trade (fct_trade
+      holds no fertilizer).
+    indicator_classes:
+    - INP
+    figure_units:
+    - mass
+    basis: fertilizer_product_imports
+    requires_words: \bimport(?:s|ed|ing)?\b
+  fertilizer_product_exports:
+    aliases:
+    - fertilizer products
+    - fertiliser products
+    - fertilizer product
+    - fertiliser product
+    - urea
+    - urea fertilizer
+    - urea fertiliser
+    - diammonium phosphate
+    - dap
+    - dap fertilizer
+    - dap fertiliser
+    - npk fertilizer
+    - npk fertiliser
+    - npk fertilizers
+    - npk fertilisers
+    - calcium ammonium nitrate
+    - ammonium nitrate
+    - ammonium sulphate
+    - ammonium sulfate
+    - monoammonium phosphate
+    - muriate of potash
+    - potassium chloride
+    - sulphate of potash
+    - potassium sulphate
+    - superphosphate
+    - superphosphates
+    - phosphate rock
+    corpus_domains:
+    - Land Use & Soil Health
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - faostat
+    - inputs
+    candidate_tables:
+    - fct_land_inputs
+    filter_hints: 'FAOSTAT fertilizers by product: export quantity in tonnes of product, such as urea, DAP, CAN
+      and NPK'
+    notes: Each product is its own series, weighed as product, not nutrient. Chosen over crop trade (fct_trade
+      holds no fertilizer).
+    indicator_classes:
+    - INP
+    figure_units:
+    - mass
+    basis: fertilizer_product_exports
+    requires_words: \bexport(?:s|ed|ing)?\b
+  pesticide_use:
+    aliases:
+    - pesticide use
+    - pesticide
+    - pesticides
+    - herbicide
+    - herbicides
+    - insecticide
+    - insecticides
+    - fungicide
+    - fungicides
+    - rodenticide
+    - rodenticides
+    corpus_domains:
+    - Land Use & Soil Health
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - faostat
+    - inputs
+    candidate_tables:
+    - fct_land_inputs
+    filter_hints: 'FAOSTAT pesticides use: agricultural use in tonnes of active ingredient, a total and one row
+      per pesticide class'
+    notes: Pesticides (total) holds the classes below it, so the classes are never added to it.
+    indicator_classes:
+    - INP
+    figure_units:
+    - mass
+    basis: pesticide_use
+  land_inputs:
+    aliases:
+    - land use
+    - cropland
+    - agricultural land
+    - inputs
+    - land inputs
+    corpus_domains:
+    - Land Use & Soil Health
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - faostat
+    - inputs
+    candidate_tables:
+    - fct_land_inputs
+    - fct_machinery
+    filter_hints: input_grain and metric for fertilizer/pesticide use, land area or trade; one unit; country_iso3
+    indicator_classes:
+    - INP
+    - SOIL
+    figure_units:
+    - kg_per_ha
+    - ha
+  methane_emissions:
+    aliases:
+    - methane
+    - methane emissions
+    - ch4
+    - ch4 emissions
+    - livestock methane
+    - livestock methane emissions
+    - enteric methane
+    - cattle methane
+    corpus_domains:
+    - Agricultural Environmental & Climate
+    bq_index_domains:
+    - emissions
+    candidate_tables:
+    - fct_emissions
+    filter_hints: FAOSTAT Emissions_totals, methane (CH4) in kilotonnes of gas, not CO2 equivalent
+    notes: Each sector total and sub-sector is its own series; kt of CH4 is never added to kt of CO2eq.
+    indicator_classes:
+    - ENV
+    figure_units:
+    - mass
+    basis: agrifood_emissions_ch4
+    indicators:
+    - ind:methane_emissions
+  emissions:
+    aliases:
+    - emissions
+    - ghg
+    - greenhouse gas
+    - carbon from agriculture
+    - livestock emissions
+    - livestock ghg
+    - livestock greenhouse gas
+    - agricultural emissions
+    corpus_domains:
+    - Agricultural Environmental & Climate
+    bq_index_domains:
+    - emissions
+    candidate_tables:
+    - fct_emissions
+    filter_hints: filter element total vs intensity; source_key
+    indicator_classes:
+    - ENV
+    figure_units:
+    - t_co2e
+    basis: agrifood_emissions_co2eq
+    excludes_words: \b(?:methane|ch4)\b
+  livestock_population:
+    aliases:
+    - livestock population
+    - livestock numbers
+    - number of livestock
+    - numbers of livestock
+    - livestock herd
+    - national herd
+    - herd size
+    - head of cattle
+    - head of livestock
+    - how many cattle
+    - how many goats
+    - how many sheep
+    - how many camels
+    - how many chickens
+    - how many pigs
+    - how many livestock
+    - how many animals
+    - number of cattle
+    - number of goats
+    - number of sheep
+    - number of camels
+    - number of chickens
+    - number of pigs
+    - cattle population
+    - goat population
+    - sheep population
+    - camel population
+    - poultry population
+    - livestock stocks
+    - livestock inventory
+    corpus_domains:
+    - Agricultural Production & Yield
+    - agriculture
+    bq_index_domains:
+    - production
+    - faostat
+    - livestock
+    candidate_tables:
+    - fct_production
+    filter_hints: 'FAOSTAT live animals: element=''Stocks''; production_grain=''physical''; unit An, 1000 An or
+      No'
+    crop_required: true
+    notes: 'Animals present in a year (a stock): report each year, never a sum across years.'
+    indicator_classes:
+    - PROD
+    figure_units:
+    - head
+    indicators:
+    - ind:livestock_population
+  livestock:
+    aliases:
+    - livestock
+    - dairy
+    - animal health
+    - feed
+    - livestock insurance
+    - cattle
+    - poultry
+    corpus_domains:
+    - agriculture
+    - Agricultural Nutrition & Food Security
+    - Agricultural Food Systems & Value Chain
+    bq_index_domains:
+    - livestock
+    candidate_tables:
+    - fct_animal_health
+    - fct_food_hazards
+    - fct_insurance
+    - fct_household
+    filter_hints: ILRI/animal health mart facts; farm CDS vs study prevalence
+    default_task_mode: research
+    indicator_classes:
+    - AH
+    figure_units:
+    - head
+  disease_prevalence:
+    aliases:
+    - disease prevalence
+    - prevalence
+    - seroprevalence
+    - east coast fever
+    - ecf
+    - theileriosis
+    - theileria parva
+    corpus_domains:
+    - Animal Health
+    bq_index_domains:
+    - livestock
+    - animal_health
+    candidate_tables:
+    - fct_animal_health
+    filter_hints: household×species grain; national herd prevalence not in mart
+    default_task_mode: research
+    indicator_classes:
+    - AH
+    figure_units:
+    - percent
+  spatial_vegetation:
+    aliases:
+    - ndvi
+    - vegetation
+    - remote sensing
+    - germplasm
+    - biodiversity
+    - protected areas
+    corpus_domains:
+    - Agricultural Technology & Innovation
+    - Land Use & Soil Health
+    - Agricultural Environmental & Climate
+    bq_index_domains:
+    - spatial
+    - vegetation
+    candidate_tables:
+    - fct_vegetation
+    - fct_germplasm
+    - fct_biodiversity
+    - fct_protected_areas
+    filter_hints: vegetation_grain ndvi_grid vs ilri_site; occurrence vs index
+    default_task_mode: analytical
+    recency_tier: near_term
+    indicator_classes:
+    - VEG
+    - BIO
+  research_meta:
+    aliases:
+    - research projects
+    - publications
+    - organisations
+    - openaire
+    - who studies
+    corpus_domains:
+    - Agricultural Technology & Innovation
+    - Agricultural Policy & Institutional
+    bq_index_domains:
+    - research
+    candidate_tables:
+    - dim_research_project
+    - dim_organisation
+    - dim_person
+    - fct_investment
+    filter_hints: Research dims + ASTI facts; prefer PDF corpus for synthesis
+    geography_required: false
+    default_task_mode: research
+    recency_tier: near_term
+    indicator_classes:
+    - RES
+  news_briefing:
+    aliases:
+    - news
+    - latest news
+    - briefing
+    - headlines
+    - what's new
+    - situation update
+    corpus_domains:
+    - agriculture
+    bq_index_domains: []
+    candidate_tables: []
+    filter_hints: corpus-first news briefing; optional thin BQ companions
+    geography_required: false
+    default_task_mode: briefing
+    recency_tier: live
+  research_synthesis:
+    aliases:
+    - what does research say
+    - literature on
+    - according to research
+    - studies show
+    - academic research
+    corpus_domains:
+    - agriculture
+    bq_index_domains: []
+    candidate_tables: []
+    filter_hints: corpus PDF/research synthesis; BQ optional
+    geography_required: false
+    default_task_mode: research
+    recency_tier: near_term
+  data_export_panel:
+    aliases:
+    - copy
+    - numbers only
+    - table of
+    - just the numbers
+    - data only
+    - all african countries
+    - by african country
+    - every african country
+    corpus_domains:
+    - Agricultural Production & Yield
+    bq_index_domains:
+    - production
+    candidate_tables:
+    - agg_production_country_year
+    - fct_production
+    filter_hints: full African country panel export; inherits child measure tables when resolved
+    geography_required: false
+    default_task_mode: data_export_only
+    notes: Wrapper — resolve child measure for tables/filters
+priority:
+- investor_best_country
+- data_export_panel
+- research_synthesis
+- news_briefing
+- food_security_ipc
+- food_balance
+- protected_area
+- market_price
+- spatial_vegetation
+- research_meta
+- gdp
+- hdi
+- employment_share
+- labour_productivity
+- socio_economic
+- area_harvested
+- fertilizer_product_imports
+- fertilizer_product_exports
+- fertilizer_imports
+- fertilizer_exports
+- fertilizer_product_use
+- fertilizer_use
+- pesticide_use
+- land_inputs
+- methane_emissions
+- emissions
+- livestock_population
+- livestock
+- climate
+- soil
+- investment
+- trade
+- yield
+- production

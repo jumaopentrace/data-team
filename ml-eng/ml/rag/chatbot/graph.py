@@ -1293,6 +1293,7 @@ def node_decompose(state: RAGGraphState) -> RAGGraphState:
             matched_bundles=matched_bundles,
             measure_hit=measure_hit,
             primary_measures=dec.get("primary_measures") if isinstance(dec.get("primary_measures"), list) else None,
+            user_query=user_q,
         )
         out["supervisor_plan"] = sp.to_dict()
         if _slot_reasoner_active() and has_bq and not explicit_comparison:
@@ -2182,6 +2183,8 @@ def _build_bq_sql_plan(
         engine_results = run_class_engines(q, supervisor_plan=sp, facets=engine_facets)
         plan = engine_results_to_bq_plan(engine_results, rationale=sp.rationale)
         plan["supervisor_plan"] = sp.to_dict()
+        if measures:
+            plan["primary_measures"] = measures
         if not plan.get("bq_sql_queries") and not plan.get("bind_contracts"):
             allow_nl2 = _nl2sql_escape_allowed(
                 task_mode=task_mode,
@@ -2269,6 +2272,7 @@ def node_bq_reason(state: RAGGraphState) -> RAGGraphState:
             matched_bundles=bundles,
             measure_hit=mh,
             primary_measures=dec.get("primary_measures") if isinstance(dec.get("primary_measures"), list) else None,
+            user_query=str(state.get("user_query") or ""),
         )
 
     plan = _build_bq_sql_plan(
@@ -2653,10 +2657,10 @@ def node_bq_retrieve(state: RAGGraphState) -> RAGGraphState:
         "decomposition": dec,
         "contract_job": contract.job,
         "breakdown": list(contract.breakdown),
+        # The plan's bound requirements, not the decomposer's first guess, scope the tables.
         "primary_measures": (
-            dec.get("primary_measures")
-            if isinstance(dec.get("primary_measures"), list)
-            else None
+            plan.get("primary_measures")
+            or (dec.get("primary_measures") if isinstance(dec.get("primary_measures"), list) else None)
         ),
     }
     if engine_execute_only:

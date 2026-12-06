@@ -5,6 +5,10 @@ source:
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Household × species
 entity_type: animal_health
+# ILRI household x species rows: animals sold, cash, cases, deaths and treatment cost add; mean herd
+# size, incidence rate and the clinical score do not.
+additive_columns: [animals_sold, cash_received, positive_cases, mortality_count, treatment_cost]
+intensive_columns: [average_herd_size, incidence_rate, clinical_disease_score]
 columns:
 - name: animal_health_key
   type: STRING

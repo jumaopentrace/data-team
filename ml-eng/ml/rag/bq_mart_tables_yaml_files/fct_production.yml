@@ -6,6 +6,19 @@ source:
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: FAOSTAT country–year long-form (area/item/element/year/source)
 entity_type: production
+# Stocks, Milk Animals and Laying count animals present in a year (FAOSTAT QCL); they are
+# never summed across years (reasoning-contracts.yaml: operations.aggregate.stock).
+stock_measures:
+  value:
+    when: [element, [Stocks, Milk Animals, Laying]]
+    periods: [year, as_of_date, date_key]
+measure_column_ids:
+  livestock_population: value
+# Every row is repeated under production_grain 'gross_value'; physical is the series.
+measure_row_filters:
+  livestock_population:
+    production_grain: physical
+    element: Stocks
 columns:
 - name: production_key
   type: STRING
@@ -456,3 +469,15 @@ bind_spine:
   source_key: dim_source.organisation_name
   element_key: dim_element.element_name
   season_key: dim_season.season_name
+bind_spine_labels:
+  element_key:
+  - 'Area harvested'
+  - 'Gross Production Index Number (2014-2016 = 100)'
+  - 'Gross per capita Production Index Number (2014-2016 = 100)'
+  - 'Laying'
+  - 'Milk Animals'
+  - 'Producing Animals/Slaughtered'
+  - 'Production'
+  - 'Stocks'
+  - 'Yield'
+  - 'Yield/Carcass Weight'

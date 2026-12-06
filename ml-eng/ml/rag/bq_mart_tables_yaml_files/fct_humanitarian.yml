@@ -5,6 +5,8 @@ source:
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Country × item × element × year
 entity_type: food_security
+# Food aid received, in tonnes.
+additive_columns: [value]
 columns:
 - name: humanitarian_key
   type: STRING
@@ -276,3 +278,25 @@ bind_spine:
   source_key: dim_source.organisation_name
   item_key: dim_item.item_name
   element_key: dim_element.element_name
+bind_spine_labels:
+  item_key:
+  - 'Blended And Mix'
+  - 'Bulgur Wheat Total'
+  - 'Butter Oil Total'
+  - 'Cereals'
+  - 'Coarse Grains'
+  - 'Dried Fruits Total'
+  - 'Edible Fat Total'
+  - 'Fish & Products'
+  - 'Meat & Products'
+  - 'Milk, Total'
+  - 'Non-Cereals'
+  - 'Other Dairy Products'
+  - 'Other Non-Cereals'
+  - 'Pulses, Total'
+  - 'Rice Total'
+  - 'Sugar Total'
+  - 'Vegetable Oils'
+  - 'Wheat & Wheat Flour'
+  element_key:
+  - 'Food aid received'

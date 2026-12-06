@@ -237,12 +237,136 @@ entries:
     max_geo_level: national
     contract_sql_only: true
 
+  # FAOSTAT national inputs: land areas, machinery stocks, and fertilizer and pesticide use.
+  - measure: land_inputs
+    geo_grain: country
+    time_grain: year
+    table: fct_land_inputs
+    alt_table: fct_machinery
+    template: null
+    max_geo_level: national
+    contract_sql_only: true
+
+  - measure: fertilizer_use
+    geo_grain: country
+    time_grain: year
+    table: fct_land_inputs
+    template: null
+    max_geo_level: national
+    contract_sql_only: true
+
+  - measure: fertilizer_product_use
+    geo_grain: country
+    time_grain: year
+    table: fct_land_inputs
+    template: null
+    max_geo_level: national
+    contract_sql_only: true
+
+  - measure: fertilizer_imports
+    geo_grain: country
+    time_grain: year
+    table: fct_land_inputs
+    template: null
+    max_geo_level: national
+    contract_sql_only: true
+
+  - measure: fertilizer_exports
+    geo_grain: country
+    time_grain: year
+    table: fct_land_inputs
+    template: null
+    max_geo_level: national
+    contract_sql_only: true
+
+  - measure: fertilizer_product_imports
+    geo_grain: country
+    time_grain: year
+    table: fct_land_inputs
+    template: null
+    max_geo_level: national
+    contract_sql_only: true
+
+  - measure: fertilizer_product_exports
+    geo_grain: country
+    time_grain: year
+    table: fct_land_inputs
+    template: null
+    max_geo_level: national
+    contract_sql_only: true
+
+  # FAOSTAT methane (CH4), in kilotonnes of gas; observed years only, like CO2 equivalent.
+  - measure: methane_emissions
+    geo_grain: country
+    time_grain: year
+    table: fct_emissions
+    template: null
+    max_geo_level: national
+    contract_sql_only: true
+
+  # FAOSTAT agrifood emissions. A question with no year reads observed years, never the 2030 and 2050 projections.
+  - measure: emissions
+    geo_grain: country
+    time_grain: year
+    table: fct_emissions
+    alt_table: agg_emissions_country_year
+    template: null
+    max_geo_level: national
+    contract_sql_only: true
+
+  - measure: pesticide_use
+    geo_grain: country
+    time_grain: year
+    table: fct_land_inputs
+    template: null
+    max_geo_level: national
+    contract_sql_only: true
+
+  # The mart has no rainfall or precipitation series. fct_climate holds ERA5 temperature for
+  # 1 and 15 June 2023, NASA POWER noon irradiance for one date and Climate Watch scenarios for
+  # South Africa; none is served. Climate questions answer from documents.
+  - measure: climate
+    geo_grain: country
+    time_grain: latest
+    status: unsupported_measure
+    reason: No rainfall series in the mart; fct_climate temperature covers two dates and is not served
+  - measure: climate
+    geo_grain: country
+    time_grain: month
+    status: unsupported_measure
+    reason: No rainfall series in the mart; fct_climate temperature covers two dates and is not served
+  - measure: climate
+    geo_grain: country
+    time_grain: season
+    status: unsupported_measure
+    reason: No rainfall series in the mart; fct_climate temperature covers two dates and is not served
+  - measure: climate
+    geo_grain: admin1
+    time_grain: year
+    status: unsupported_measure
+    reason: No rainfall series in the mart; fct_climate temperature covers two dates and is not served
   - measure: climate
     geo_grain: admin2
     time_grain: year
+    status: unsupported_measure
+    reason: No rainfall series in the mart; fct_climate temperature covers two dates and is not served
+
+  # FAOSTAT live animals (element Stocks): head counts per country and year, one series per species.
+  - measure: livestock_population
+    geo_grain: country
+    time_grain: year
+    table: fct_production
+    template: mart_country_series
+    required_filters: [country_iso3, element_stocks, production_grain_physical, product]
+    max_geo_level: national
+    contract_sql_only: true
+
+  - measure: livestock_population
+    geo_grain: admin1
+    time_grain: year
     status: unsupported_grain
     max_geo_level: national
-    reason: Subnational rainfall not in mart at admin2 grain
+    reason: FAOSTAT livestock stocks are national only in fct_production
 
   - measure: disease_prevalence
     geo_grain: country
@@ -296,8 +420,6 @@ table_operations:
   fct_economics: *all_ops
   fct_emissions: *all_ops
   fct_employment: *all_ops
-  fct_fertilizer: &no_categorical
-    supported: [lookup, latest, series, compare, rank]
   fct_food_balance: *all_ops
   fct_food_hazards: *all_ops
   fct_food_security: *all_ops
@@ -312,10 +434,10 @@ table_operations:
   fct_humanitarian: *all_ops
   fct_insurance: *all_ops
   fct_investment: *all_ops
-  fct_land_degradation: *no_categorical
+  fct_land_degradation: &no_categorical
+    supported: [lookup, latest, series, compare, rank]
   fct_land_inputs: *all_ops
   fct_machinery: *all_ops
-  fct_pesticide: *no_categorical
   fct_prices: *all_ops
   fct_production: *all_ops
   fct_protected_areas: *all_ops
@@ -325,12 +447,8 @@ table_operations:
   fct_trade: *all_ops
   fct_vegetation: *all_ops
   fct_yield: *all_ops
-  agg_economics_country_year: *all_ops
-  agg_employment_country_year: *all_ops
   agg_food_balance_country_year: *all_ops
-  agg_forestry_country_year: *all_ops
   fct_air_quality: *all_ops
-  fct_land_use: *no_categorical
   fct_market_access: *no_categorical
   fct_population_dynamics: *no_categorical
   fct_technology: *no_categorical

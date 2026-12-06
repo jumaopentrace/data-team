@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Any
 
 from ml.rag.chatbot.agri_entities import CROP_ENTITY_RE
-from ml.rag.chatbot.agri_measure_ontology import MEASURES, explicit_measure_ids
+from ml.rag.chatbot.agri_measure_ontology import MEASURES, explicit_measure_ids, measure_alias_named
 from ml.rag.chatbot.geo_iso3 import (
     countries_named_in_text,
     iso3_to_canonical_name,
@@ -45,7 +45,12 @@ def grounded_fact_phrases(raw: Any, query: str) -> list[tuple[str, str]]:
 def compile_fact_requirements(
     turn: TurnContract, query: str, decomposition: dict[str, Any],
 ) -> list[FactRequirement]:
-    phrases = grounded_fact_phrases(decomposition.get("fact_requirements"), query)
+    # A planner label whose alias the clause uses only inside a longer phrase naming another
+    # measure ("cattle" in "how many cattle") is replaced by that measure below.
+    phrases = [
+        (mid, phrase) for mid, phrase in grounded_fact_phrases(decomposition.get("fact_requirements"), query)
+        if not measure_alias_named(mid, phrase) or mid in explicit_measure_ids(phrase)
+    ]
     clauses = re.split(r"(?<=[.!?;])\s+", query)
     # A local place or period binds the indicators in that clause. Later instructions
     # about units or attribution must not overwrite those scopes.

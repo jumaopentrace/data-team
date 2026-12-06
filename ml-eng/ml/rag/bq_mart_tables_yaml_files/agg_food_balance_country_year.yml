@@ -5,6 +5,12 @@ source:
 profiled_at: '2026-09-05T16:30:41.711672+00:00'
 grain: Country × product × year × source
 entity_type: food_security
+# Sums of fct_food_balance wide columns per country, product, year and source; no group mixes units
+# within a source, but sources report in 1000 t or t, so totals are added within one source.
+additive_columns: [production_sum, imports_sum, exports_sum, food_sum, feed_sum, losses_sum]
+# FAOSTAT lists totals and groups beside their own parts (Pesticides (total) and its classes),
+# so each item is its own series and different items are never added.
+series_columns: [product_key]
 columns:
 - name: agg_food_balance_country_year_key
   type: STRING

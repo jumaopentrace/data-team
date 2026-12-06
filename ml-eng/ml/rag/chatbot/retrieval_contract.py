@@ -111,11 +111,9 @@ _COMPASS_PLACE = frozenset(
     }
 )
 _PLACE_TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
+# fct_emissions is not rolled up: agg_emissions_country_year is unpartitioned, so a country-year
+# lookup scans the whole table (448 MB, over the bytes-billed cap) while the fact prunes by date.
 _COUNTRY_ROLLUP = {
-    "fct_employment": "agg_employment_country_year",
-    "fct_economics": "agg_economics_country_year",
-    "fct_emissions": "agg_emissions_country_year",
-    "fct_forestry": "agg_forestry_country_year",
     "fct_food_balance": "agg_food_balance_country_year",
 }
 

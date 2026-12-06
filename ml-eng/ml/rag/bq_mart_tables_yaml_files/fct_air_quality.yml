@@ -5,6 +5,9 @@ source:
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Sensor observation timestamp
 entity_type: climate
+# PM2.5 and PM10 concentrations, humidity and temperature at sensors: none of them adds.
+intensive_columns: [value, pm2_5, pm10, humidity_pct, temperature_c]
+series_columns: [metric]
 columns:
 - name: air_quality_key
   type: STRING

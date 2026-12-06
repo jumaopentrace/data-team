@@ -5,6 +5,13 @@ source:
 profiled_at: '2026-09-05T16:30:41.711672+00:00'
 grain: Admin geography × soil_property × depth × source
 entity_type: soil
+# value_avg is the mean of point_count soil points in one admin-1 area: combining areas weights each by
+# its point count.
+intensive_columns: [value_avg]
+series_columns: [soil_property, depth, source_key]
+place_columns:
+  columns: [admin_1_name]
+  weight: point_count
 columns:
 - name: agg_soil_admin_key
   type: STRING

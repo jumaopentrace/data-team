@@ -39,27 +39,27 @@ domains:
   INP:
     status: partial
     mart_classes: [INP]
-    tables: [fct_fertilizer, fct_pesticide, fct_machinery, fct_land_inputs]
-    measures: []
+    tables: [fct_machinery, fct_land_inputs]
+    measures: [land_inputs, fertilizer_use, fertilizer_product_use, fertilizer_imports, fertilizer_exports, fertilizer_product_imports, fertilizer_product_exports, pesticide_use]
     corpora: [formation, public_reports, academic_papers, ota]
     rules: [operations.aggregate.intensive, dimension_rules.product]
-    gaps: No registry measure. fct_fertilizer has 315 rows and fct_pesticide 165. Seed type and labour intensity have no table.
+    gaps: Fertilizer and pesticide use, land area and input trade come from fct_land_inputs, which declares one metric, input grain and unit per sum, treats areas and animal counts as stocks, and keeps each FAOSTAT item its own series, so a total is never summed with its components. Each measure reads one basis (nutrients, products or pesticide classes), and every source listed under that basis is its own attributed series; FAOSTAT is the only source so far. fct_fertilizer and fct_pesticide are not served, because about a quarter of their rows are duplicates and fct_fertilizer has no unit. Seed type and labour intensity have no table.
   CLIM:
     status: partial
     mart_classes: [CLIM, ENV, VEG]
     tables: [fct_climate, fct_emissions, agg_emissions_country_year, fct_vegetation, fct_air_quality]
-    measures: []
+    measures: [emissions, methane_emissions]
     corpora: [public_reports, academic_papers, news, ota]
     rules: [operations.aggregate.rainfall, investigation_patterns.drought_production_prices, dimension_rules.scenario]
-    gaps: The climate measure is registered as unsupported_grain. fct_climate mixes point weather with country emission scenarios. agg_emissions_country_year stores averages.
+    gaps: The Mart has no rainfall or precipitation series. fct_climate holds ERA5 2 m temperature (kelvin, unit column empty) on about 42,500 grid points for 1 and 15 June 2023, NASA POWER noon irradiance for one date, and Climate Watch scenarios for South Africa only, so the climate measure is registered as unsupported_measure and answers come from documents. fct_climate declares value intensive, metric and geo level as series and latitude-longitude places, so the checker rejects sums, cross-metric averages and unweighted means across grid points. Emissions are read from FAOSTAT's Emissions_totals dataset, in CO2 equivalent (AR5) or, for a methane question, kilotonnes of CH4, and never past the current year; a question that names methane but no farming subject is judged out of scope by the decomposer. Nitrous oxide has no measure. Emissions are additive within one metric and one unit (kt, kg, t, TJ, ha, head), with head counts as stocks; per-capita and share rows do not add. Vegetation is weighted by area across grid points. Air quality is intensive and kept to one metric, but its sensors carry no place weights.
   ECON:
     status: partial
     mart_classes: [EL]
-    tables: [fct_economics, agg_economics_country_year, fct_household, fct_employment]
+    tables: [fct_economics, fct_household, fct_employment]
     measures: [gdp, employment_share]
     corpora: [public_reports, academic_papers, news, ota]
-    rules: [operations.compare, dimension_rules.population]
-    gaps: Household income and gender control are an ILRI sample of about 1,200 rows, not national figures. Credit access has no table. agg_economics_country_year stores averages.
+    rules: [operations.compare, operations.compare.percentage_points, operations.aggregate.intensive, dimension_rules.population]
+    gaps: The checker rejects summing or averaging share_of_gdp and other per-unit rows of fct_economics, and adding current and constant prices together. agg_economics_country_year is not served (it averages shares over different denominators in every share_of_gdp group). Some share_of_gdp values are implausible (up to 85,647%); they are reported as stored. Household income and gender control are an ILRI sample of about 1,200 rows, not national figures. Credit access has no table. gdp has no SQL template, and agriculture value added as a share of GDP has no measure, so such a question binds to gdp and returns no rows (checked live on 2 December 2026 for Ghana, 2020).
   RES:
     status: partial
     mart_classes: [AH]
@@ -75,7 +75,7 @@ domains:
     measures: []
     corpora: [public_reports, academic_papers, news, ota]
     rules: [operations.aggregate.stock]
-    gaps: fct_technology is empty. Only machinery in use, trade and stock. Mobile, digital and extension use have no table.
+    gaps: fct_technology is empty. Only machinery in use, trade and stock; machinery in use is a stock, so it is not summed across years. Mobile, digital and extension use have no table.
   MACC:
     status: partial
     mart_classes: [FVC]
@@ -103,27 +103,27 @@ domains:
   FSVC:
     status: partial
     mart_classes: [FVC]
-    tables: [fct_food_balance, agg_food_balance_country_year, fct_trade, fct_forestry, agg_forestry_country_year]
+    tables: [fct_food_balance, agg_food_balance_country_year, fct_trade, fct_forestry]
     measures: [food_balance, trade]
     corpora: [public_reports, academic_papers, ota]
     rules: [operations.aggregate.extensive, mapping_policy.biological_identity]
-    gaps: fct_value_chain is empty. Value-chain actors, processing share and perishability have no table. agg_forestry_country_year stores averages.
+    gaps: fct_value_chain is empty. Value-chain actors, processing share and perishability have no table. Food balance elements, trade grains and units, and forestry metrics are separate series and are not summed together; per-capita supplies do not add. agg_forestry_country_year is not served, because it averages different forestry metrics together in most of its groups. Within one fct_trade unit, quantity and index elements could still be summed together.
   LAND:
     status: partial
-    mart_classes: [SOIL, ENV]
-    tables: [fct_soil_health, agg_soil_admin, fct_land_use, fct_land_inputs]
+    mart_classes: [SOIL]
+    tables: [fct_soil_health, agg_soil_admin, fct_land_inputs]
     measures: []
     corpora: [formation, public_reports, academic_papers, ota]
     rules: [operations.aggregate.intensive, operations.aggregate.incomplete_support]
-    gaps: No registry measure. Soil values are points and admin averages, not national assessments. fct_land_degradation is empty. Tenure and landholding size have no table.
+    gaps: No registry measure. Soil values are points and admin averages, not national assessments; the checker keeps them to one property, depth and source, weights points by area and admin averages by point count. fct_land_use is not served, because none of its rows join dim_land_use and its area column mixes seven FAOSTAT datasets; land area comes from fct_land_inputs. fct_land_degradation is empty. Tenure and landholding size have no table.
   GYI:
     status: partial
     mart_classes: [GYI]
     tables: [fct_gender_inclusion, fct_employment, fct_household]
     measures: [employment_share]
     corpora: [public_reports, academic_papers, news, ota]
-    rules: [dimension_rules.population, operations.compare]
-    gaps: Women's land ownership, youth participation and wage gaps have no measure.
+    rules: [dimension_rules.population, operations.compare, operations.compare.percentage_points, operations.aggregate.intensive]
+    gaps: Employment shares are reported as stored per country and sex. A question for women and men binds Female and Male as separate series, never the Total, and reports a missing sex as a gap. The checker rejects summing or averaging them and adding the Total to Female and Male. No regional share is served, because fct_employment stores no total-employment denominator for the agriculture share. Most fct_gender_inclusion rows have no metric label. Women's land ownership, youth participation and wage gaps have no measure.
   HUM:
     status: partial
     mart_classes: [FS]
@@ -144,10 +144,10 @@ domains:
     status: partial
     mart_classes: [AH, PROD]
     tables: [fct_production, fct_animal_health, fct_insurance]
-    measures: [production]
+    measures: [production, livestock_population]
     corpora: [formation, public_reports, academic_papers, ota]
     rules: [operations.aggregate.stock, dimension_rules.product]
-    gaps: FAOSTAT livestock products and stocks are in fct_production, but crop-inventory discovery excludes them. disease_prevalence is registered as unsupported_grain. fct_animal_health is about 1,000 ILRI rows.
+    gaps: Livestock numbers are national FAOSTAT stocks only, with no subnational herd counts. disease_prevalence is registered as unsupported_grain. fct_animal_health is about 1,000 ILRI rows. The national production rollup adds egg counts (1000 No) to egg tonnes until its dbt fix is deployed.
   FISH:
     status: documents_only
     mart_classes: []
@@ -163,7 +163,7 @@ domains:
     measures: []
     corpora: [formation, news, public_reports, academic_papers, ota]
     rules: [operations.applicability, claim_types.reported]
-    gaps: No pest or disease incidence table. fct_pesticide and its dim_pest record pesticide use, not incidence.
+    gaps: No pest or disease incidence table. Pesticide use (fct_land_inputs) is not incidence.
   EVT:
     status: documents_only
     mart_classes: []
@@ -202,13 +202,13 @@ domains:
     tables: [fct_population_dynamics, fct_employment]
     measures: [employment_share]
     corpora: [public_reports, academic_papers, ota]
-    rules: [dimension_rules.population, operations.aggregate.extensive]
-    gaps: fct_population_dynamics has about 4,300 rows. Farmer age, farm counts and migration have no table.
+    rules: [dimension_rules.population, operations.aggregate.extensive, operations.aggregate.intensive]
+    gaps: fct_population_dynamics has 4,277 rows for one period, and none of its geo_key values join dim_geography, so no place can be named from it. Population counts in fct_employment (male, female, both sexes, urban, rural) have no indicator label; agg_employment_country_year averaged them together and is not served. Farmer age, farm counts and migration have no table.
   WATR:
     status: partial
-    mart_classes: [ENV, CLIM]
-    tables: [fct_land_use, fct_climate]
+    mart_classes: [INP, CLIM]
+    tables: [fct_land_inputs, fct_climate]
     measures: []
     corpora: [formation, public_reports, academic_papers, ota]
     rules: [operations.aggregate.rainfall, operations.aggregate.extensive]
-    gaps: Area equipped for and actually irrigated is in fct_land_use (dim_land_use), with no registry measure. The fct_climate profile samples show no precipitation metric, so rainfall coverage is unconfirmed. Groundwater, reservoirs and water user associations have no table.
+    gaps: Area equipped for and actually irrigated is in fct_land_inputs (items such as Land area equipped for irrigation, in 1000 ha and as a share of cropland), with no registry measure; areas are stocks. A read-only check on 4 December 2026 found no rainfall or precipitation metric or column in any Mart table, so the rainfall rule has nothing to apply to yet. Groundwater, reservoirs and water user associations have no table.

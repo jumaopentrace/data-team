@@ -64,13 +64,28 @@ def _classes_from_measure_hit(measure_hit: MeasureHit | None) -> tuple[str | Non
     return primary, secondary, f"measure={measure_hit.measure.id}→{primary}"
 
 
+def _asked_measure_ids(query: str, user_query: str) -> list[str]:
+    """Measures the planning query names, limited to the user's own when the user named any.
+
+    The planning query is a rewrite (English enrichment or a resolved follow-up), which can name a
+    measure the user did not: "How much fertilizer did Kenya use?" became "... use in agricultural
+    production?". A translated question or a follow-up ("and in 2021?") names none itself.
+    """
+    named = explicit_measure_ids(query)
+    said = explicit_measure_ids(user_query) if user_query.strip() else []
+    if not said:
+        return named
+    return list(dict.fromkeys([*(m for m in named if m in said), *said]))
+
+
 def _classes_from_named_measures(
     query: str,
     decomposition: dict[str, Any] | None,
     measure_hit: MeasureHit | None,
+    user_query: str = "",
 ) -> tuple[str | None, list[str], str]:
     """Every named measure is its own class/series on the same place and years."""
-    named = explicit_measure_ids(query)
+    named = _asked_measure_ids(query, user_query)
     hits = resolve_measures(query, decomposition, top_k=4)
     if named:
         ranked = [hit.measure.id for hit in hits if hit.measure.id in named]
@@ -143,8 +158,12 @@ def compile_supervisor_plan(
     matched_bundles: tuple[MatchedBundle, ...] | None = None,
     measure_hit: MeasureHit | None = None,
     primary_measures: list[str] | None = None,
+    user_query: str = "",
 ) -> SupervisorPlan:
-    """Route 1-N indicator classes from facets (measure-first, bundles second, query aliases last)."""
+    """Route 1-N indicator classes from facets (measure-first, bundles second, query aliases last).
+
+    ``user_query`` is the user's own text when ``query`` is a rewrite of it.
+    """
     q = (query or "").strip()
     dec = decomposition if isinstance(decomposition, dict) else {}
     bundles = matched_bundles or match_intent_bundles(q, dec)
@@ -187,7 +206,7 @@ def compile_supervisor_plan(
         primary = "FS"
         rationale_parts.append("outlook→FS")
     else:
-        m_primary, m_secondary, m_rationale = _classes_from_named_measures(q, dec, measure_hit)
+        m_primary, m_secondary, m_rationale = _classes_from_named_measures(q, dec, measure_hit, user_query)
         if m_primary:
             primary = m_primary
             secondary = list(m_secondary)
@@ -199,7 +218,7 @@ def compile_supervisor_plan(
                 secondary = list(p_secondary)
                 rationale_parts.append(p_rationale)
 
-    named = explicit_measure_ids(q)
+    named = _asked_measure_ids(q, user_query)
     named_classes = {code for mid in named for code in MEASURES[mid].indicator_classes}
     scored = class_for_query(q)
     if named:

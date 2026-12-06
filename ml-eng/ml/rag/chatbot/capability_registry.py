@@ -246,7 +246,7 @@ def resolve_capability(contract: TurnContract) -> TurnContract:
         ):
             continue
         status = str(entry.get("status") or "").strip().lower()
-        if status == "unsupported_grain":
+        if status in ("unsupported_grain", "unsupported_measure", "unsupported_dimension"):
             return _apply_unsupported_entry(contract, entry)
 
     if breakdown:

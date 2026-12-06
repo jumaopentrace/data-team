@@ -37,8 +37,6 @@ _DIM_MARKET_JOIN = _join("dim_market", ["market_key"], "LEFT", "Market labels vi
 _DIM_ITEM_JOIN = _join("dim_item", ["item_key"], "LEFT", "Item labels via item_key")
 _DIM_ELEMENT_JOIN = _join("dim_element", ["element_key"], "LEFT", "Element labels via element_key")
 _DIM_UNIT_JOIN = _join("dim_unit", ["unit_key"], "LEFT", "Unit labels via unit_key")
-_DIM_LAND_USE_JOIN = _join("dim_land_use", ["land_use_key"], "LEFT", "Land-use class/code via land_use_key")
-_DIM_PEST_JOIN = _join("dim_pest", ["pest_key"], "LEFT", "Pest labels via pest_key")
 _DIM_SEASON_JOIN = _join("dim_season", ["season_key"], "LEFT", "Season labels via season_key")
 _DIM_CLASSIFICATION_JOIN = _join(
     "dim_classification", ["classification_key"], "LEFT", "IPC phase labels via classification_key"
@@ -143,24 +141,15 @@ SEMANTIC_RELATIONSHIPS: dict[str, dict[str, Any]] = {
     "fct_forestry": _rels(
         joins=[_DIM_GEO_JOIN, _DIM_ITEM_JOIN, _DIM_ELEMENT_JOIN, _DIM_SOURCE_JOIN]
     ),
-    "fct_fertilizer": _rels(
-        joins=[_DIM_GEO_JOIN, _DIM_PRODUCT_JOIN, _DIM_UNIT_JOIN, _DIM_SOURCE_JOIN]
-    ),
     "fct_machinery": _rels(
         joins=[_DIM_GEO_JOIN, _DIM_ITEM_JOIN, _DIM_ELEMENT_JOIN, _DIM_SOURCE_JOIN]
     ),
-    "fct_pesticide": _rels(
-        joins=[_DIM_GEO_JOIN, _DIM_PRODUCT_JOIN, _DIM_PEST_JOIN, _DIM_UNIT_JOIN, _DIM_SOURCE_JOIN]
-    ),
     "fct_land_inputs": _rels(
         joins=[_DIM_GEO_JOIN, _DIM_ITEM_JOIN, _DIM_ELEMENT_JOIN, _DIM_SOURCE_JOIN],
-        companions=[_comp("fct_fertilizer", "legacy split table"), _comp("fct_pesticide", "legacy split table")],
-        do_not=[_avoid("fct_fertilizer", "Prefer fct_land_inputs with input_grain filter when unified")],
     ),
     "fct_food_hazards": _rels(joins=[_DIM_GEO_JOIN, _DIM_DISEASE_JOIN, _DIM_SOURCE_JOIN]),
     "fct_insurance": _rels(joins=[_DIM_GEO_JOIN, _DIM_HOUSEHOLD_JOIN, _DIM_SOURCE_JOIN]),
     "fct_air_quality": _rels(joins=[_DIM_GEO_JOIN, _DIM_INDICATOR_JOIN, _DIM_SOURCE_JOIN]),
-    "fct_land_use": _rels(joins=[_DIM_GEO_JOIN, _DIM_LAND_USE_JOIN, _DIM_SOURCE_JOIN]),
     "fct_market_access": _rels(joins=[_DIM_GEO_JOIN, _DIM_MARKET_JOIN, _DIM_SOURCE_JOIN]),
     "fct_population_dynamics": _rels(joins=[_DIM_GEO_JOIN, _DIM_INDICATOR_JOIN]),
     "fct_technology": _rels(
@@ -215,21 +204,9 @@ SEMANTIC_RELATIONSHIPS: dict[str, dict[str, Any]] = {
         joins=[_DIM_GEO_JOIN, _DIM_ITEM_JOIN, _DIM_ELEMENT_JOIN, _DIM_SOURCE_JOIN],
         companions=[_comp("fct_emissions", "detail rows")],
     ),
-    "agg_economics_country_year": _rels(
-        joins=[_DIM_GEO_JOIN, _DIM_ITEM_JOIN, _DIM_SOURCE_JOIN],
-        companions=[_comp("fct_economics", "detail rows")],
-    ),
-    "agg_forestry_country_year": _rels(
-        joins=[_DIM_GEO_JOIN, _DIM_ITEM_JOIN, _DIM_SOURCE_JOIN],
-        companions=[_comp("fct_forestry", "detail rows")],
-    ),
     "agg_food_balance_country_year": _rels(
         joins=[_DIM_GEO_JOIN, _DIM_PRODUCT_JOIN, _DIM_SOURCE_JOIN],
         companions=[_comp("fct_food_balance", "detail rows")],
-    ),
-    "agg_employment_country_year": _rels(
-        joins=[_DIM_GEO_JOIN, _DIM_SOURCE_JOIN],
-        companions=[_comp("fct_employment", "detail rows")],
     ),
     "dim_geography": _rels(companions=[_comp("dim_geography", "join target for country_iso3 labels")]),
     "dim_product": _rels(),

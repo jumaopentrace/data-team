@@ -19,6 +19,11 @@ measure_column_ids:
   area_harvested: area_harvested
   yield: yield_recomputed
 entity_type: production
+# FAOSTAT lists totals and groups beside their own parts (Pesticides (total) and its classes),
+# so each item is its own series and different items are never added.
+series_columns: [product_key]
+series_leaf_filters:
+  product_key: {column: cpcv2, pattern: "^'?[0-9]"}
 columns:
 - name: agg_production_country_year_key
   type: STRING

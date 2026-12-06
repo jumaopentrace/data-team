@@ -5,6 +5,8 @@ outputs are resolved by scope instead of being mistaken for column names.
 """
 from __future__ import annotations
 
+import re
+
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -197,17 +199,27 @@ def _filters_one_source(root: exp.Expression, source_names: set[str]) -> bool:
     return False
 
 
-def _filters_value(root: exp.Expression, column: str, value: str) -> bool:
+def _filters_value(root: exp.Expression, column: str, allowed: frozenset[str]) -> bool:
+    """True when the SQL keeps ``column`` to one allowed value, by ``=`` or a one-item ``IN``.
+
+    Two allowed values together would still add different units or categories.
+    """
     for eq in root.find_all(exp.EQ):
         sides = (eq.this, eq.expression)
         named = any(isinstance(side, exp.Column) and side.name.lower() == column for side in sides)
-        if named and any(isinstance(side, exp.Literal) and side.is_string and side.this == value for side in sides):
+        if named and any(isinstance(side, exp.Literal) and side.is_string and side.this in allowed for side in sides):
+            return True
+    for in_ in root.find_all(exp.In):
+        if not (isinstance(in_.this, exp.Column) and in_.this.name.lower() == column) or isinstance(in_.parent, exp.Not):
+            continue
+        values = in_.expressions
+        if len(values) == 1 and isinstance(values[0], exp.Literal) and values[0].is_string and values[0].this in allowed:
             return True
     return False
 
 
-def unconditioned_aggregates(root: exp.Expression, conditions: dict[str, tuple[str, str]]) -> list[str]:
-    """Measures summed or averaged without the filter that makes their rows quantities, not codes."""
+def unconditioned_aggregates(root: exp.Expression, conditions: dict[str, tuple[str, frozenset[str]]]) -> list[str]:
+    """Measures summed or averaged without the filter that makes their rows quantities, not codes or shares."""
     out: list[str] = []
     for agg in root.find_all(exp.Sum, exp.Avg):
         for column in agg.find_all(exp.Column):
@@ -230,12 +242,18 @@ def _key_names(keys: list[exp.Expression], select: exp.Select | None) -> set[str
     return names
 
 
-def cross_source_sums(root: exp.Expression, additive_names: set[str], source_names: set[str]) -> list[str]:
-    """Additive measures summed without grouping or partitioning by source, or filtering to one."""
+def cross_source_sums(
+    root: exp.Expression,
+    additive_names: set[str],
+    source_names: set[str],
+    *,
+    means: bool = False,
+) -> list[str]:
+    """Measures summed (or, with ``means``, also averaged) without grouping or partitioning by source, or filtering to one."""
     if _filters_one_source(root, source_names):
         return []
     out: list[str] = []
-    for agg in root.find_all(exp.Sum):
+    for agg in root.find_all(*((exp.Sum, exp.Avg) if means else (exp.Sum,))):
         measured = [c.name.lower() for c in agg.find_all(exp.Column) if c.name.lower() in additive_names]
         if not measured:
             continue
@@ -250,10 +268,120 @@ def cross_source_sums(root: exp.Expression, additive_names: set[str], source_nam
     return out
 
 
+def filters_by_like(root: exp.Expression, column: str, pattern: "re.Pattern[str]") -> bool:
+    """True when the SQL keeps ``column`` LIKE a literal that ``pattern`` matches (not under NOT)."""
+    for like in root.find_all(exp.Like):
+        if isinstance(like.parent, exp.Not):
+            continue
+        if (isinstance(like.this, exp.Column) and like.this.name.lower() == column
+                and isinstance(like.expression, exp.Literal) and pattern.search(like.expression.this)):
+            return True
+    return False
+
+
+def _keeps_other_value(root: exp.Expression, column: str, excluded: frozenset[str]) -> bool:
+    """True when the SQL keeps ``column`` to one value outside ``excluded``, by ``=`` or a one-item ``IN``."""
+    for eq in root.find_all(exp.EQ):
+        sides = (eq.this, eq.expression)
+        named = any(isinstance(side, exp.Column) and side.name.lower() == column for side in sides)
+        if named and any(isinstance(side, exp.Literal) and side.is_string and side.this not in excluded for side in sides):
+            return True
+    for in_ in root.find_all(exp.In):
+        if not (isinstance(in_.this, exp.Column) and in_.this.name.lower() == column) or isinstance(in_.parent, exp.Not):
+            continue
+        values = in_.expressions
+        if values and all(isinstance(v, exp.Literal) and v.is_string and v.this not in excluded for v in values):
+            return True
+    return False
+
+
+def summed_stocks(root: exp.Expression, stocks: dict[str, tuple[str, frozenset[str], frozenset[str]]]) -> list[str]:
+    """Stock measures summed across periods.
+
+    ``stocks`` maps a measure to (column, stock values, period columns). A sum is allowed when the SQL
+    keeps the column to non-stock rows, or keys or filters the sum to one period.
+    """
+    out: list[str] = []
+    for measure, (column, values, periods) in stocks.items():
+        if _keeps_other_value(root, column, values):
+            continue
+        out.extend(name for name in cross_source_sums(root, {measure}, set(periods)) if name not in out)
+    return out
+
+
+def _weighted(column: exp.Column, agg: exp.Expression) -> bool:
+    """True when ``column`` is multiplied by something before ``agg`` sums it (a weighted sum)."""
+    node = column.parent
+    while node is not None and node is not agg:
+        if isinstance(node, exp.Mul):
+            return True
+        node = node.parent
+    return False
+
+
+def summed_intensive(root: exp.Expression, intensive_names: set[str]) -> list[str]:
+    """Intensive measures summed as stored. A weighted sum, the numerator of a weighted mean, is allowed."""
+    out: list[str] = []
+    for agg in root.find_all(exp.Sum):
+        for column in agg.find_all(exp.Column):
+            name = column.name.lower()
+            if name in intensive_names and name not in out and not _weighted(column, agg):
+                out.append(name)
+    return out
+
+
+def _filters_every(root: exp.Expression, columns: set[str]) -> bool:
+    """True when every column is fixed to a literal (signed or not) by ``=``, which keeps the SQL to one place."""
+    fixed: set[str] = set()
+    for eq in root.find_all(exp.EQ):
+        sides = (eq.this, eq.expression)
+        if any(isinstance(side.this if isinstance(side, exp.Neg) else side, exp.Literal) for side in sides):
+            fixed |= {side.name.lower() for side in sides if isinstance(side, exp.Column)}
+    return columns <= fixed
+
+
+def unweighted_place_means(
+    root: exp.Expression,
+    intensive_names: set[str],
+    columns: frozenset[str],
+    marker: str = "",
+    values: frozenset[str] = frozenset(),
+) -> list[str]:
+    """Intensive measures averaged across places with equal weight.
+
+    ``columns`` together name one place; when ``marker`` is set, only rows whose ``marker`` holds one of
+    ``values`` are places. Places of a grid, a station list or an admin table stand for different areas
+    or samples, so a plain AVG over them is not the area mean. An AVG keyed by every place column, a SQL
+    fixed to one place, or a SQL kept to rows that are not places is allowed.
+    """
+    if not columns or _filters_every(root, set(columns)):
+        return []
+    if marker and _keeps_other_value(root, marker, values):
+        return []
+    out: list[str] = []
+    for agg in root.find_all(exp.Avg):
+        measured = [c.name.lower() for c in agg.find_all(exp.Column) if c.name.lower() in intensive_names]
+        if not measured:
+            continue
+        select = agg.find_ancestor(exp.Select)
+        if isinstance(agg.parent, exp.Window):
+            keys = list(agg.parent.args.get("partition_by") or [])
+        else:
+            group = select.args.get("group") if select is not None else None
+            keys = list(group.expressions) if group is not None else []
+        if not columns <= _key_names(keys, select):
+            out.extend(name for name in measured if name not in out)
+    return out
+
+
 __all__ = [
+    "filters_by_like",
     "TableRef",
     "combined_ratios",
     "cross_source_sums",
+    "summed_intensive",
+    "summed_stocks",
+    "unweighted_place_means",
     "parse_select",
     "physical_tables",
     "unconditioned_aggregates",

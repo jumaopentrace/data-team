@@ -5,6 +5,172 @@ source:
 profiled_at: '2026-09-05T17:57:00.703130+00:00'
 grain: Country × item × element × input_grain × year
 entity_type: production
+# value holds FAOSTAT land, input and sustainability series told apart by metric and unit: tonnes,
+# kg of nitrogen, 1000 USD, 1000 ha and TJ add; per-capita, per-hectare, percent, livestock-unit
+# densities and degrees do not. Areas, herds and carbon stocks are counted at one moment
+# (reasoning-contracts.yaml: operations.aggregate.extensive, intensive, stock).
+additive_columns: [value]
+# FAOSTAT lists totals and groups beside their own parts (Pesticides (total) and its classes),
+# so each item is its own series and different items are never added.
+series_columns: [metric, input_grain, item_key]
+measure_conditions:
+  value: [unit, [t, kg, million t, 1000 USD, 1000 ha, TJ, An, LSU]]
+stock_measures:
+  value:
+    when: [unit, [1000 ha, An, LSU, million t]]
+    periods: [year, as_of_date, date_key]
+# Which rows of which source measure each basis a catalogue measure names (helpers/measure_catalogue.yaml).
+# Every listed source is returned as its own attributed series; a new source that measures the same
+# thing is added as another entry under the basis, with its own column values.
+# labels lists the dimension members the basis holds: an entity filter binds only one of them.
+measure_bases:
+  fertilizer_nutrient_use:  # agricultural use, tonnes of N, P2O5 and K2O
+    sources:
+    - {source_natural_key: Unpivoted_FAOstat_africa_Land_Inputs_and_Sustainability_Inputs_Fertilizers_by_Nutrient, metric: use_or_cover_agricultural_use, unit: t}
+    labels:  # the only items this basis holds; an item filter binds no other label
+      item_key:
+      - "Nutrient nitrogen N (total)"
+      - "Nutrient phosphate P2O5 (total)"
+      - "Nutrient potash K2O (total)"
+  fertilizer_nutrient_imports:  # national imports, tonnes of nutrient
+    sources:
+    - {source_natural_key: Unpivoted_FAOstat_africa_Land_Inputs_and_Sustainability_Inputs_Fertilizers_by_Nutrient, metric: use_or_cover_import_quantity, unit: t}
+    labels:  # the only items this basis holds; an item filter binds no other label
+      item_key:
+      - "Nutrient nitrogen N (total)"
+      - "Nutrient phosphate P2O5 (total)"
+      - "Nutrient potash K2O (total)"
+  fertilizer_nutrient_exports:  # national exports, tonnes of nutrient
+    sources:
+    - {source_natural_key: Unpivoted_FAOstat_africa_Land_Inputs_and_Sustainability_Inputs_Fertilizers_by_Nutrient, metric: use_or_cover_export_quantity, unit: t}
+    labels:  # the only items this basis holds; an item filter binds no other label
+      item_key:
+      - "Nutrient nitrogen N (total)"
+      - "Nutrient phosphate P2O5 (total)"
+      - "Nutrient potash K2O (total)"
+  fertilizer_product_use:  # agricultural use, tonnes of product (urea, DAP, CAN, NPK)
+    sources:
+    - {source_natural_key: Unpivoted_FAOstat_africa_Land_Inputs_and_Sustainability_Inputs_Fertilizers_by_Product, metric: use_or_cover_agricultural_use, unit: t}
+    labels:  # the only items this basis holds; an item filter binds no other label
+      item_key:
+      - "Ammonia, anhydrous"
+      - "Ammonium nitrate (AN)"
+      - "Ammonium sulphate"
+      - "Calcium ammonium nitrate (CAN) and other mixtures with calcium carbonate"
+      - "Diammonium phosphate (DAP)"
+      - "Fertilizers n.e.c."
+      - "Monoammonium phosphate (MAP)"
+      - "NPK fertilizers"
+      - "Other NK compounds"
+      - "Other NP compounds"
+      - "Other nitrogenous fertilizers, n.e.c."
+      - "Other phosphatic fertilizers, n.e.c."
+      - "Other potassic fertilizers, n.e.c."
+      - "PK compounds"
+      - "Phosphate rock"
+      - "Potassium chloride (muriate of potash) (MOP)"
+      - "Potassium nitrate"
+      - "Potassium sulphate (sulphate of potash) (SOP)"
+      - "Sodium nitrate"
+      - "Superphosphates above 35%"
+      - "Superphosphates, other"
+      - "Urea"
+      - "Urea and ammonium nitrate solutions (UAN)"
+  fertilizer_product_imports:  # national imports, tonnes of product (urea, DAP, CAN, NPK)
+    sources:
+    - {source_natural_key: Unpivoted_FAOstat_africa_Land_Inputs_and_Sustainability_Inputs_Fertilizers_by_Product, metric: use_or_cover_import_quantity, unit: t}
+    labels:  # the only items this basis holds; an item filter binds no other label
+      item_key:
+      - "Ammonia, anhydrous"
+      - "Ammonium nitrate (AN)"
+      - "Ammonium sulphate"
+      - "Calcium ammonium nitrate (CAN) and other mixtures with calcium carbonate"
+      - "Diammonium phosphate (DAP)"
+      - "Fertilizers n.e.c."
+      - "Monoammonium phosphate (MAP)"
+      - "NPK fertilizers"
+      - "Other NP compounds"
+      - "Other nitrogenous fertilizers, n.e.c."
+      - "Other phosphatic fertilizers, n.e.c."
+      - "Other potassic fertilizers, n.e.c."
+      - "PK compounds"
+      - "Phosphate rock"
+      - "Potassium chloride (muriate of potash) (MOP)"
+      - "Potassium nitrate"
+      - "Potassium sulphate (sulphate of potash) (SOP)"
+      - "Sodium nitrate"
+      - "Superphosphates above 35%"
+      - "Superphosphates, other"
+      - "Urea"
+      - "Urea and ammonium nitrate solutions (UAN)"
+  fertilizer_product_exports:  # national exports, tonnes of product
+    sources:
+    - {source_natural_key: Unpivoted_FAOstat_africa_Land_Inputs_and_Sustainability_Inputs_Fertilizers_by_Product, metric: use_or_cover_export_quantity, unit: t}
+    labels:  # the only items this basis holds; an item filter binds no other label
+      item_key:
+      - "Ammonia, anhydrous"
+      - "Ammonium nitrate (AN)"
+      - "Ammonium sulphate"
+      - "Calcium ammonium nitrate (CAN) and other mixtures with calcium carbonate"
+      - "Diammonium phosphate (DAP)"
+      - "Fertilizers n.e.c."
+      - "Monoammonium phosphate (MAP)"
+      - "NPK fertilizers"
+      - "Other NP compounds"
+      - "Other nitrogenous fertilizers, n.e.c."
+      - "Other phosphatic fertilizers, n.e.c."
+      - "Other potassic fertilizers, n.e.c."
+      - "PK compounds"
+      - "Phosphate rock"
+      - "Potassium chloride (muriate of potash) (MOP)"
+      - "Potassium nitrate"
+      - "Potassium sulphate (sulphate of potash) (SOP)"
+      - "Sodium nitrate"
+      - "Superphosphates above 35%"
+      - "Superphosphates, other"
+      - "Urea"
+      - "Urea and ammonium nitrate solutions (UAN)"
+  pesticide_use:  # agricultural use, tonnes; Pesticides (total) and its classes
+    sources:
+    - {source_natural_key: Unpivoted_FAOstat_africa_Land_Inputs_and_Sustainability_Inputs_Pesticides_Use, metric: use_or_cover_agricultural_use, unit: t}
+    labels:  # the only items this basis holds; an item filter binds no other label
+      item_key:
+      - "Fung & Bact - Biopesticides"
+      - "Fung & Bact - nes"
+      - "Fung & Bact – Benzimidazoles"
+      - "Fung & Bact – Diazines, morpholines"
+      - "Fung & Bact – Dithiocarbamates"
+      - "Fung & Bact – Inorganics"
+      - "Fung & Bact – Triazoles, diazoles"
+      - "Fungicides and Bactericides"
+      - "Herbicides"
+      - "Herbicides - Biopesticides"
+      - "Herbicides - nes"
+      - "Herbicides – Amides"
+      - "Herbicides – Bipiridils"
+      - "Herbicides – Carbamates"
+      - "Herbicides – Dinitroanilines"
+      - "Herbicides – Phenoxy hormone products"
+      - "Herbicides – Sulfonyl ureas"
+      - "Herbicides – Triazines"
+      - "Herbicides – Uracil"
+      - "Herbicides – Urea derivates"
+      - "Insecticides"
+      - "Insecticides - Biopesticides"
+      - "Insecticides - nes"
+      - "Insecticides – Carbamates"
+      - "Insecticides – Chlorinated Hydrocarbons"
+      - "Insecticides – Organo-phosphates"
+      - "Insecticides – Pyrethroids"
+      - "Other Pesticides nes"
+      - "Pesticides (total)"
+      - "Plant Growth Regulators"
+      - "Rodenticides"
+      - "Rodenticides – Anti-coagulants"
+      - "Rodenticides – Cyanide Generators"
+      - "Rodenticides – Hypercalcaemics"
+      - "Rodenticides – Narcotics"
+      - "Rodenticides – Other"
 columns:
 - name: land_input_key
   type: STRING
@@ -424,6 +590,266 @@ bind_spine:
   source_key: dim_source.organisation_name
   item_key: dim_item.item_name
   element_key: dim_element.element_name
+bind_spine_labels:
+  item_key:
+  - '2,4,5-T and its salts and esters'
+  - 'Agricultural land'
+  - 'Agriculture'
+  - 'Agriculture area actually irrigated'
+  - 'Agriculture area certified organic'
+  - 'Agriculture area under organic agric.'
+  - 'Alachlor'
+  - 'Aldicarb, captafol & methamidophos'
+  - 'Aldrin, Chlordane, Heptachlor'
+  - 'All Animals'
+  - 'Ammonia, anhydrous'
+  - 'Ammonium nitrate (AN)'
+  - 'Ammonium sulphate'
+  - 'Animal waste'
+  - 'Antimalarial insecticides'
+  - 'Arable land'
+  - 'Artificial surfaces (including urban and associated areas)'
+  - 'Asses'
+  - 'Atmospheric deposition'
+  - 'Azinphos-methyl'
+  - 'Bagasse'
+  - 'Binapacryl'
+  - 'Biogases'
+  - 'Biogasoline'
+  - 'Biological fixation'
+  - 'Black liquor'
+  - 'Buffalo'
+  - 'Calcium ammonium nitrate (CAN) and other mixtures with calcium carbonate'
+  - 'Camels'
+  - 'Camels and Llamas'
+  - 'Cattle'
+  - 'Cattle and Buffaloes'
+  - 'Cattle, dairy'
+  - 'Cattle, non-dairy'
+  - 'Charcoal'
+  - 'Chickens'
+  - 'Chickens, broilers'
+  - 'Chickens, layers'
+  - 'Chlordimeform'
+  - 'Chlorobenzilate'
+  - 'Coastal water bodies and intertidal areas'
+  - 'Coastal waters'
+  - 'Coastal waters used for aquac. or holding facilities'
+  - 'Coastal waters used for capture fisheries'
+  - 'Compounds of mercury chemically defined, excluding amalgams'
+  - 'Country area'
+  - 'Crop harvest removal'
+  - 'Crop residue removal'
+  - 'Cropland'
+  - 'Cropland area actually irrigated'
+  - 'Cropland area certified organic'
+  - 'Cropland area under conservation tillage'
+  - 'Cropland area under conventional tillage'
+  - 'Cropland area under organic agric.'
+  - 'Cropland area under protective cover'
+  - 'Cropland area under zero or no tillage'
+  - 'DDT (clofenotane (INN))'
+  - 'DDT, Hexachlorobenzene'
+  - 'DNOC and its salts'
+  - 'Diammonium phosphate (DAP)'
+  - 'Dieldrin'
+  - 'Dinoseb acetate'
+  - 'Dinoseb and its salts'
+  - 'Disinfectants, etc'
+  - 'Disinfectants, etc (excl. Haz. pest.)'
+  - 'Ducks'
+  - 'EEZ used for capture fisheries'
+  - 'Endosulfan'
+  - 'Equidae'
+  - 'Ethylene dibromide (1,2-dibromoethane)'
+  - 'Ethylene dichloride'
+  - 'Exclusive Economic Zone (EEZ)'
+  - 'Farm buildings and Farmyards'
+  - 'Fertilizers n.e.c.'
+  - 'Fluoroacetamide, monocrotophos & phosphamidon'
+  - 'Forest land'
+  - 'Forestry area actually irrigated'
+  - 'Fuelwood'
+  - 'Fung & Bact - Biopesticides'
+  - 'Fung & Bact - nes'
+  - 'Fung & Bact – Benzimidazoles'
+  - 'Fung & Bact – Diazines, morpholines'
+  - 'Fung & Bact – Dithiocarbamates'
+  - 'Fung & Bact – Inorganics'
+  - 'Fung & Bact – Triazoles, diazoles'
+  - 'Fungicides'
+  - 'Fungicides (excl. Haz. pest.)'
+  - 'Fungicides and Bactericides'
+  - 'Gaseous biofuels'
+  - 'Goats'
+  - 'Grassland'
+  - 'HCH (mixed isomers) / Lindane'
+  - 'Hazardous pesticides'
+  - 'Herbaceous crops'
+  - 'Herbicides'
+  - 'Herbicides (excl. Haz. pest.)'
+  - 'Herbicides - Biopesticides'
+  - 'Herbicides - nes'
+  - 'Herbicides – Amides'
+  - 'Herbicides – Bipiridils'
+  - 'Herbicides – Carbamates'
+  - 'Herbicides – Dinitroanilines'
+  - 'Herbicides – Phenoxy hormone products'
+  - 'Herbicides – Sulfonyl ureas'
+  - 'Herbicides – Triazines'
+  - 'Herbicides – Uracil'
+  - 'Herbicides – Urea derivates'
+  - 'Horses'
+  - 'Inland water bodies'
+  - 'Inland waters'
+  - 'Inland waters used for aquac. or holding facilities'
+  - 'Inland waters used for capture fisheries'
+  - 'Input'
+  - 'Insecticides'
+  - 'Insecticides (excl. Haz. pest.)'
+  - 'Insecticides - Biopesticides'
+  - 'Insecticides - nes'
+  - 'Insecticides – Carbamates'
+  - 'Insecticides – Chlorinated Hydrocarbons'
+  - 'Insecticides – Organo-phosphates'
+  - 'Insecticides – Pyrethroids'
+  - 'Land area'
+  - 'Land area actually irrigated'
+  - 'Land area equipped for irrigation'
+  - 'Land used for aquaculture'
+  - 'Leaching'
+  - 'Liquid biofuels'
+  - 'Major livestock types'
+  - 'Mangroves'
+  - 'Manure applied'
+  - 'Mercury compounds etc. excl. amalgams'
+  - 'Mineral fertilizers'
+  - 'Monoammonium phosphate (MAP)'
+  - 'Mules and Asses'
+  - 'Mules and hinnies'
+  - 'NPK fertilizers'
+  - 'Naturally regenerating forest'
+  - 'Nutrient balance'
+  - 'Nutrient nitrogen N (total)'
+  - 'Nutrient phosphate P2O5 (total)'
+  - 'Nutrient potash K2O (total)'
+  - 'Other NK compounds'
+  - 'Other NP compounds'
+  - 'Other Pesticides nes'
+  - 'Other land'
+  - 'Other liquid biofuels'
+  - 'Other nitrogenous fertilizers, n.e.c.'
+  - 'Other phosphatic fertilizers, n.e.c.'
+  - 'Other potassic fertilizers, n.e.c.'
+  - 'Other vegetal material and residues'
+  - 'Outputs'
+  - 'Oxirane (ethylene oxide)'
+  - 'PK compounds'
+  - 'Parathion & parathion-methyl'
+  - 'Pentachlorophenol'
+  - 'Perm. meadows & pastures - Cultivated'
+  - 'Perm. meadows & pastures - Nat. growing'
+  - 'Perm. meadows & pastures area actually irrig.'
+  - 'Perm. meadows & pastures area certified organic'
+  - 'Perm. meadows & pastures area under organic agric.'
+  - 'Permanent crops'
+  - 'Permanent meadows and pastures'
+  - 'Permanent snow and glaciers'
+  - 'Pesticides (total)'
+  - 'Phosphate rock'
+  - 'Plant Growth Regulators'
+  - 'Planted Forest'
+  - 'Potassium chloride (muriate of potash) (MOP)'
+  - 'Potassium nitrate'
+  - 'Potassium sulphate (sulphate of potash) (SOP)'
+  - 'Poultry Birds'
+  - 'Primary Forest'
+  - 'Rodenticides'
+  - 'Rodenticides – Anti-coagulants'
+  - 'Rodenticides – Cyanide Generators'
+  - 'Rodenticides – Hypercalcaemics'
+  - 'Rodenticides – Narcotics'
+  - 'Rodenticides – Other'
+  - 'Salts of Pentachlorophenol'
+  - 'Seed'
+  - 'Sheep'
+  - 'Sheep and Goats'
+  - 'Shrub-covered areas'
+  - 'Shrubs and/or herbaceous vegetation, aquatic or regularly flooded'
+  - 'Sodium nitrate'
+  - 'Solid biofuels'
+  - 'Sparsely natural vegetated areas'
+  - 'Superphosphates above 35%'
+  - 'Superphosphates, other'
+  - 'Swine'
+  - 'Swine / pigs'
+  - 'Swine, breeding'
+  - 'Swine, market'
+  - 'Temporary crops'
+  - 'Temporary fallow'
+  - 'Temporary meadows and pastures'
+  - 'Terrestrial barren land'
+  - 'Total Bioenergy'
+  - 'Tree-covered areas'
+  - 'Tributyltin compounds'
+  - 'Turkeys'
+  - 'Urea'
+  - 'Urea and ammonium nitrate solutions (UAN)'
+  - 'Volatilisation'
+  - 'Woody crops'
+  element_key:
+  - 'Agricultural Use'
+  - 'Amount excreted in manure (N content)'
+  - 'Area'
+  - 'Area from CCI_LC'
+  - 'Area from CGLS'
+  - 'Area from MODIS'
+  - 'Area from WorldCover'
+  - 'Area per capita'
+  - 'Carbon stock in living biomass'
+  - 'Cropland nitrogen'
+  - 'Cropland nitrogen per unit area'
+  - 'Cropland nitrogen use efficiency'
+  - 'Cropland phosphorus'
+  - 'Cropland phosphorus per unit area'
+  - 'Cropland phosphorus use efficiency'
+  - 'Cropland potassium'
+  - 'Cropland potassium per unit area'
+  - 'Cropland potassium use efficiency'
+  - 'Energy consumption'
+  - 'Energy production'
+  - 'Export quantity'
+  - 'Export quantity (tonnes K)'
+  - 'Export quantity (tonnes N)'
+  - 'Export quantity (tonnes P)'
+  - 'Export value'
+  - 'Import quantity'
+  - 'Import quantity (tonnes K)'
+  - 'Import quantity (tonnes N)'
+  - 'Import quantity (tonnes P)'
+  - 'Import value'
+  - 'Livestock units per agricultural land area'
+  - 'Losses from manure treated (N content)'
+  - 'Manure applied to soils (N content)'
+  - 'Manure applied to soils that leaches (N content)'
+  - 'Manure applied to soils that volatilises (N content)'
+  - 'Manure left on pasture (N content)'
+  - 'Manure left on pasture that leaches (N content)'
+  - 'Manure left on pasture that volatilises (N content)'
+  - 'Manure management (manure treated, N content)'
+  - 'Production'
+  - 'Share in Agricultural land'
+  - 'Share in Cropland'
+  - 'Share in Forest land'
+  - 'Share in Land area'
+  - 'Share in total livestock'
+  - 'Standard Deviation'
+  - 'Stocks'
+  - 'Temperature change'
+  - 'Use per area of cropland'
+  - 'Use per capita'
+  - 'Use per value of agricultural production'
+  - 'Value of agricultural production (Int. $) per Area'
 semantic_relationships:
   joins_with:
   - table: dim_geography

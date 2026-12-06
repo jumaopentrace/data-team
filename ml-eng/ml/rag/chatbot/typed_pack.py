@@ -164,7 +164,8 @@ def typed_context_pack(
 
     # A large result's coverage summary describes all its rows, so row filters and the
     # top-k never remove it: without it a partial view reads as missing data.
-    coverage = [row for row in rows if item_meta(row).get("bq_enrichment") == "result_coverage"]
+    # A source comparison is kept the same way: it is the only place two sources meet.
+    coverage = [row for row in rows if item_meta(row).get("bq_enrichment") in ("result_coverage", "source_comparison")]
     rows = [row for row in rows if row not in coverage]
     shaped_rows = _shape_rows(rows, contract)
     dropped["row_shape"] += len(rows) - len(shaped_rows)

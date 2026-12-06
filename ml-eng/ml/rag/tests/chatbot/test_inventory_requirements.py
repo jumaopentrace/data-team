@@ -159,7 +159,7 @@ def test_cereal_group_uses_catalog_classification_instead_of_a_sample_basket():
     plan = node_bq_reason({"query": question, "decomposition": facets, "turn_contract": turn.to_dict()})["bq_sql_plan"]
     assert not plan["skip_bq"]
     bind = plan["bind_contracts"]["production"]
-    assert bind["product_group_prefix"] == "011"
+    assert bind["product_group_prefixes"] == ["011"]
     assert "LIKE '011%'" in bind["required_filters_sql"]
     assert not bind["product_literals"]
 
@@ -171,5 +171,5 @@ def test_listing_all_crops_does_not_bind_the_single_crops_aggregate():
     plan = node_bq_reason({"query": question, "decomposition": facets, "turn_contract": turn.to_dict()})["bq_sql_plan"]
     bind = plan["bind_contracts"]["production"]
     assert bind["member_selection"] == "discover"
-    assert bind["product_group_prefix"] == "01"
+    assert bind["product_group_prefixes"] == ["01"]
     assert not bind["product_literals"]

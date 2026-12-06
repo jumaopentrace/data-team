@@ -9,7 +9,6 @@ tables:
   - fct_economics
   - fct_forestry
   - agg_food_balance_country_year
-  - agg_forestry_country_year
   - fct_value_chain
   - fct_market_access
 joins_when_needed:

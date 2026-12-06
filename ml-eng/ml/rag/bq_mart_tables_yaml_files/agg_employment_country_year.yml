@@ -1,5 +1,9 @@
 table_name: opentrace-prod-5ga4.mart_dev.agg_employment_country_year
-description: Country-year employment averages.
+description: >-
+  Country-year average of fct_employment rows. Not served: its dbt model groups by indicator and
+  sex, and the population rows have neither, so 8,653 headcount groups average male, female,
+  both-sexes, urban and rural population into one number. Employment figures come from
+  fct_employment.
 source:
   layer: mart_dev
 profiled_at: '2026-09-05T16:30:41.711672+00:00'
@@ -249,18 +253,3 @@ loaded_at_value_stats:
   is_truncated: false
   min_value: '2026-08-25 20:15:55.604482+00'
   max_value: '2026-08-25 20:15:55.604482+00'
-sql_generation_hints:
-- 'Join keys: geography_key, source_key, date_key'
-- LEFT JOIN dim_geography on geography_key for country names
-filtering_guidance:
-- 'Grain: Country × indicator × sex × year × source'
-- Country-year employment averages.
-semantic_role:
-  primary_domain: socio_economic
-  supports:
-  - socio_economic
-bind_spine:
-  geography_key: dim_geography.country_iso3
-  source_key: dim_source.organisation_name
-indicator_classes:
-- EL

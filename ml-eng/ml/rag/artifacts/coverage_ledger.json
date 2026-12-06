@@ -1,6 +1,6 @@
 {
- "built_at": "2026-11-30T20:29:44.791699+00:00",
- "snapshot_hash": "eb5bc4a11fea16b7",
+ "built_at": "2026-12-05T21:11:04.952580+00:00",
+ "snapshot_hash": "6b2809c6e7cc8e51",
  "coverage_built_at": "2026-11-12T23:28:45.519083+00:00",
  "classes": {
   "AH": {
@@ -64,8 +64,6 @@
   "EL": {
    "name": "Economic and livelihood",
    "serving_tables": [
-    "agg_economics_country_year",
-    "agg_employment_country_year",
     "fct_economics",
     "fct_employment",
     "fct_household",
@@ -73,8 +71,6 @@
    ],
    "default_table": "fct_employment",
    "card_tables": [
-    "agg_economics_country_year",
-    "agg_employment_country_year",
     "dim_geography",
     "dim_indicator",
     "fct_economics",
@@ -95,15 +91,13 @@
     "agg_emissions_country_year",
     "fct_air_quality",
     "fct_emissions",
-    "fct_forestry",
-    "fct_land_use"
+    "fct_forestry"
    ],
    "default_table": "fct_emissions",
    "card_tables": [
     "agg_emissions_country_year",
     "fct_air_quality",
-    "fct_emissions",
-    "fct_land_use"
+    "fct_emissions"
    ],
    "corpora": [
     "public_reports",
@@ -139,7 +133,6 @@
    "name": "Food system and value chain",
    "serving_tables": [
     "agg_food_balance_country_year",
-    "agg_forestry_country_year",
     "fct_economics",
     "fct_food_balance",
     "fct_forestry",
@@ -151,7 +144,6 @@
    "default_table": "fct_food_balance",
    "card_tables": [
     "agg_food_balance_country_year",
-    "agg_forestry_country_year",
     "fct_economics",
     "fct_food_balance",
     "fct_forestry",
@@ -212,17 +204,13 @@
   "INP": {
    "name": "Inputs",
    "serving_tables": [
-    "fct_fertilizer",
     "fct_land_inputs",
-    "fct_machinery",
-    "fct_pesticide"
+    "fct_machinery"
    ],
    "default_table": "fct_land_inputs",
    "card_tables": [
-    "fct_fertilizer",
     "fct_land_inputs",
-    "fct_machinery",
-    "fct_pesticide"
+    "fct_machinery"
    ],
    "corpora": [
     "public_reports",
@@ -343,10 +331,8 @@
  },
  "objects": {
   "agg_economics_country_year": {
-   "disposition": "serving",
-   "classes": [
-    "EL"
-   ],
+   "disposition": "unsupported",
+   "classes": [],
    "lineage_parent": "fct_economics",
    "grain": "Country \u00d7 item \u00d7 measurement_form \u00d7 year \u00d7 source",
    "column_roles": {
@@ -363,44 +349,8 @@
     "row_count": "lineage",
     "loaded_at": "lineage"
    },
-   "operations": {
-    "lookup": {
-     "supported": true,
-     "reason": ""
-    },
-    "latest": {
-     "supported": true,
-     "reason": ""
-    },
-    "series": {
-     "supported": true,
-     "reason": ""
-    },
-    "compare": {
-     "supported": true,
-     "reason": ""
-    },
-    "rank": {
-     "supported": true,
-     "reason": ""
-    },
-    "categorical": {
-     "supported": true,
-     "reason": ""
-    }
-   },
-   "coverage": {
-    "source": "agg_economics_country_year",
-    "members": 56,
-    "min_year": 1970,
-    "max_year": 2024
-   },
-   "probe": {
-    "ok": true,
-    "error": "",
-    "sql": "SELECT f.value, f.row_count, f.year, f.country_name, f.measurement_form, f.unit, d0.organisation_name, d1.item_name, d2.country_name FROM (SELECT value_avg AS value, row_count, year, country_name, measurement_form, unit, source_key, item_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.agg_economics_country_year` WHERE country_name = 'Kenya' AND year = 2020 LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d1 ON d1.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key"
-   },
-   "readiness": "integration_verified"
+   "reason": "no indicator class lists or labels this table",
+   "readiness": "discovered"
   },
   "agg_emissions_country_year": {
    "disposition": "serving",
@@ -463,10 +413,8 @@
    "readiness": "integration_verified"
   },
   "agg_employment_country_year": {
-   "disposition": "serving",
-   "classes": [
-    "EL"
-   ],
+   "disposition": "unsupported",
+   "classes": [],
    "lineage_parent": "fct_employment",
    "grain": "Country \u00d7 indicator \u00d7 sex \u00d7 year \u00d7 source",
    "column_roles": {
@@ -483,44 +431,8 @@
     "row_count": "lineage",
     "loaded_at": "lineage"
    },
-   "operations": {
-    "lookup": {
-     "supported": true,
-     "reason": ""
-    },
-    "latest": {
-     "supported": true,
-     "reason": ""
-    },
-    "series": {
-     "supported": true,
-     "reason": ""
-    },
-    "compare": {
-     "supported": true,
-     "reason": ""
-    },
-    "rank": {
-     "supported": true,
-     "reason": ""
-    },
-    "categorical": {
-     "supported": true,
-     "reason": ""
-    }
-   },
-   "coverage": {
-    "source": "agg_employment_country_year",
-    "members": 60,
-    "min_year": 1950,
-    "max_year": 2100
-   },
-   "probe": {
-    "ok": true,
-    "error": "",
-    "sql": "SELECT f.value, f.row_count, f.year, f.country_name, f.indicator, f.sex, f.unit, d0.organisation_name, d1.country_name FROM (SELECT value_avg AS value, row_count, year, country_name, indicator, sex, unit, source_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.agg_employment_country_year` WHERE country_name = 'Kenya' AND year = 2020 LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key"
-   },
-   "readiness": "integration_verified"
+   "reason": "no indicator class lists or labels this table",
+   "readiness": "discovered"
   },
   "agg_food_balance_country_year": {
    "disposition": "serving",
@@ -636,10 +548,8 @@
    "readiness": "discovered"
   },
   "agg_forestry_country_year": {
-   "disposition": "serving",
-   "classes": [
-    "FVC"
-   ],
+   "disposition": "unsupported",
+   "classes": [],
    "lineage_parent": "fct_forestry",
    "grain": "Country \u00d7 item \u00d7 forestry_grain \u00d7 year \u00d7 source",
    "column_roles": {
@@ -656,44 +566,8 @@
     "row_count": "lineage",
     "loaded_at": "lineage"
    },
-   "operations": {
-    "lookup": {
-     "supported": true,
-     "reason": ""
-    },
-    "latest": {
-     "supported": true,
-     "reason": ""
-    },
-    "series": {
-     "supported": true,
-     "reason": ""
-    },
-    "compare": {
-     "supported": true,
-     "reason": ""
-    },
-    "rank": {
-     "supported": true,
-     "reason": ""
-    },
-    "categorical": {
-     "supported": true,
-     "reason": ""
-    }
-   },
-   "coverage": {
-    "source": "agg_forestry_country_year",
-    "members": 60,
-    "min_year": 1961,
-    "max_year": 2026
-   },
-   "probe": {
-    "ok": true,
-    "error": "",
-    "sql": "SELECT f.value, f.row_count, f.year, f.country_name, f.forestry_grain, f.unit, d0.organisation_name, d1.item_name, d2.country_name FROM (SELECT value_avg AS value, row_count, year, country_name, forestry_grain, unit, source_key, item_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.agg_forestry_country_year` WHERE country_name = 'Kenya' AND year = 2020 LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d1 ON d1.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key"
-   },
-   "readiness": "integration_verified"
+   "reason": "no indicator class lists or labels this table",
+   "readiness": "discovered"
   },
   "agg_hdi_latest": {
    "disposition": "serving",
@@ -1864,7 +1738,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.metric, f.unit, d0.country_name, d1.organisation_name FROM (SELECT value, as_of_date, as_of_date_basis, metric, unit, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_air_quality` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name, d1.organisation_name FROM (SELECT value, as_of_date, as_of_date_basis, metric, unit, tier, data_level, source_id, place_scope, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_air_quality` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -1946,7 +1820,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.species, f.metric, f.unit, d0.country_name, d1.village_code, d2.organisation_name FROM (SELECT value, as_of_date, as_of_date_basis, species, metric, unit, geography_key, household_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_animal_health` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_household` AS d1 ON d1.household_key = f.household_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d2 ON d2.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.species, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name, d1.village_code, d2.organisation_name FROM (SELECT value, as_of_date, as_of_date_basis, species, metric, unit, tier, data_level, source_id, place_scope, geography_key, household_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_animal_health` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_household` AS d1 ON d1.household_key = f.household_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d2 ON d2.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2020,7 +1894,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.metric, f.unit, d0.country_name FROM (SELECT value, year, as_of_date, as_of_date_basis, metric, unit, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_biodiversity` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name FROM (SELECT value, year, as_of_date, as_of_date_basis, metric, unit, tier, data_level, source_id, place_scope, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_biodiversity` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2090,7 +1964,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.climate_grain, f.unit, d0.indicator_name, d1.organisation_name, d2.country_name FROM (SELECT value, as_of_date, as_of_date_basis, country_iso3, metric, climate_grain, unit, indicator_key, source_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_climate` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_indicator` AS d0 ON d0.indicator_key = f.indicator_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.climate_grain, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.indicator_name, d1.organisation_name, d2.country_name FROM (SELECT value, as_of_date, as_of_date_basis, country_iso3, metric, climate_grain, unit, tier, data_level, source_id, place_scope, indicator_key, source_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_climate` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_indicator` AS d0 ON d0.indicator_key = f.indicator_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2162,7 +2036,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.measurement_form, f.metric, f.unit, d0.item_name, d1.element_name, d2.country_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, measurement_form, metric, unit, item_key, element_key, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_economics` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.measurement_form, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.item_name, d1.element_name, d2.country_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, measurement_form, metric, unit, tier, data_level, source_id, place_scope, item_key, element_key, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_economics` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2231,7 +2105,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.unit, d0.item_name, d1.element_name, d2.country_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, metric, unit, item_key, element_key, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_emissions` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.item_name, d1.element_name, d2.country_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, metric, unit, tier, data_level, source_id, place_scope, item_key, element_key, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_emissions` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2305,15 +2179,13 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.indicator, f.sex, f.metric, f.unit, d0.country_name, d1.item_name, d2.element_name, d3.indicator_name, d4.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, indicator, sex, metric, unit, geography_key, item_key, element_key, indicator_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_employment` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d1 ON d1.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d2 ON d2.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_indicator` AS d3 ON d3.indicator_key = f.indicator_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d4 ON d4.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.indicator, f.sex, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name, d1.item_name, d2.element_name, d3.indicator_name, d4.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, indicator, sex, metric, unit, tier, data_level, source_id, place_scope, geography_key, item_key, element_key, indicator_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_employment` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' AND element_key IN (SELECT element_key FROM `opentrace-prod-5ga4.mart_dev.dim_element` WHERE element_name = 'Value') ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d1 ON d1.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d2 ON d2.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_indicator` AS d3 ON d3.indicator_key = f.indicator_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d4 ON d4.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
   "fct_fertilizer": {
-   "disposition": "serving",
-   "classes": [
-    "INP"
-   ],
+   "disposition": "unsupported",
+   "classes": [],
    "lineage_parent": null,
    "grain": "fct fertilizer",
    "column_roles": {
@@ -2321,49 +2193,13 @@
     "geo_key": "geo",
     "time_key": "time",
     "source_key": "lineage",
-    "product_key": "excluded",
+    "product_key": "key",
     "unit_key": "key",
     "quantity": "measure",
     "source_record_id": "attribute"
    },
-   "operations": {
-    "lookup": {
-     "supported": true,
-     "reason": ""
-    },
-    "latest": {
-     "supported": true,
-     "reason": ""
-    },
-    "series": {
-     "supported": true,
-     "reason": ""
-    },
-    "compare": {
-     "supported": true,
-     "reason": ""
-    },
-    "rank": {
-     "supported": true,
-     "reason": ""
-    },
-    "categorical": {
-     "supported": false,
-     "reason": "no categorical discriminator"
-    }
-   },
-   "coverage": {
-    "source": "",
-    "members": 0,
-    "min_year": null,
-    "max_year": null
-   },
-   "probe": {
-    "ok": true,
-    "error": "",
-    "sql": "SELECT f.value, f.time_key, d0.product_name, d1.organisation_name, d2.unit_code, d3.country_name FROM (SELECT quantity AS value, time_key, product_key, source_key, unit_key, geo_key FROM `opentrace-prod-5ga4.mart_dev.fct_fertilizer` WHERE geo_key IN (SELECT geography_key FROM `opentrace-prod-5ga4.mart_dev.dim_geography` WHERE country_iso3 = 'KEN') AND (time_key = 2020 OR time_key IN (SELECT time_key FROM `opentrace-prod-5ga4.mart_dev.dim_time` WHERE year = 2020)) LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_unit` AS d2 ON d2.unit_key = f.unit_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d3 ON d3.geography_key = f.geo_key"
-   },
-   "readiness": "integration_verified"
+   "reason": "no indicator class lists or labels this table",
+   "readiness": "discovered"
   },
   "fct_food_balance": {
    "disposition": "serving",
@@ -2439,7 +2275,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.element, f.metric, f.unit, d0.product_name, d1.country_name, d2.element_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, element, metric, unit, product_key, geography_key, element_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_food_balance` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d2 ON d2.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.element, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.product_name, d1.country_name, d2.element_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, element, metric, unit, tier, data_level, source_id, place_scope, product_key, geography_key, element_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_food_balance` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d2 ON d2.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2513,7 +2349,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.metric, d0.country_name, d1.organisation_name FROM (SELECT tier AS value, as_of_date, as_of_date_basis, metric, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_food_hazards` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.metric, f.data_level, f.source_id, f.place_scope, d0.country_name, d1.organisation_name FROM (SELECT tier AS value, as_of_date, as_of_date_basis, metric, data_level, source_id, place_scope, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_food_hazards` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2589,7 +2425,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.measure_type, f.metric, f.scenario_name, f.unit, d0.country_name, d1.phase_code FROM (SELECT value, year, month, as_of_date, as_of_date_basis, measure_type, metric, scenario_name, unit, geography_key, classification_key FROM `opentrace-prod-5ga4.mart_dev.fct_food_security` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' AND scenario_name = 'Current Situation' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_classification` AS d1 ON d1.classification_key = f.classification_key ORDER BY f.as_of_date DESC, f.month DESC"
+    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.measure_type, f.metric, f.scenario_name, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name, d1.phase_code FROM (SELECT value, year, month, as_of_date, as_of_date_basis, measure_type, metric, scenario_name, unit, tier, data_level, source_id, place_scope, geography_key, classification_key FROM `opentrace-prod-5ga4.mart_dev.fct_food_security` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' AND scenario_name = 'Current Situation' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_classification` AS d1 ON d1.classification_key = f.classification_key ORDER BY f.as_of_date DESC, f.month DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2661,7 +2497,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.forestry_grain, f.metric, f.unit, d0.item_name, d1.country_name, d2.element_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, forestry_grain, metric, unit, item_key, geography_key, element_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_forestry` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d2 ON d2.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.forestry_grain, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.item_name, d1.country_name, d2.element_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, forestry_grain, metric, unit, tier, data_level, source_id, place_scope, item_key, geography_key, element_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_forestry` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d2 ON d2.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2732,7 +2568,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.unit, d0.item_name, d1.element_name, d2.country_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, metric, unit, item_key, element_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_gender_inclusion` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.item_name, d1.element_name, d2.country_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, metric, unit, tier, data_level, source_id, place_scope, item_key, element_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_gender_inclusion` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' AND element_key IN (SELECT element_key FROM `opentrace-prod-5ga4.mart_dev.dim_element` WHERE element_name = 'Value') ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2802,7 +2638,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.metric, f.unit, d0.country_name, d1.organisation_name FROM (SELECT value, as_of_date, as_of_date_basis, metric, unit, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_germplasm` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name, d1.organisation_name FROM (SELECT value, as_of_date, as_of_date_basis, metric, unit, tier, data_level, source_id, place_scope, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_germplasm` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2869,7 +2705,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.unit, d0.country_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, metric, unit, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_hdi` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, metric, unit, tier, data_level, source_id, place_scope, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_hdi` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -2954,7 +2790,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.metric, f.unit, d0.country_name, d1.village_code FROM (SELECT value, as_of_date, as_of_date_basis, metric, unit, geography_key, household_key FROM `opentrace-prod-5ga4.mart_dev.fct_household` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_household` AS d1 ON d1.household_key = f.household_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name, d1.village_code FROM (SELECT value, as_of_date, as_of_date_basis, metric, unit, tier, data_level, source_id, place_scope, geography_key, household_key FROM `opentrace-prod-5ga4.mart_dev.fct_household` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_household` AS d1 ON d1.household_key = f.household_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -3023,7 +2859,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.unit, d0.item_name, d1.element_name, d2.country_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, metric, unit, item_key, element_key, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_humanitarian` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.item_name, d1.element_name, d2.country_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, metric, unit, tier, data_level, source_id, place_scope, item_key, element_key, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_humanitarian` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -3094,7 +2930,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.metric, f.unit, d0.country_name, d1.village_code, d2.organisation_name FROM (SELECT value, as_of_date, as_of_date_basis, metric, unit, geography_key, household_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_insurance` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_household` AS d1 ON d1.household_key = f.household_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d2 ON d2.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name, d1.village_code, d2.organisation_name FROM (SELECT value, as_of_date, as_of_date_basis, metric, unit, tier, data_level, source_id, place_scope, geography_key, household_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_insurance` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_household` AS d1 ON d1.household_key = f.household_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d2 ON d2.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -3171,7 +3007,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.donor, f.indicator, f.sex, f.institution, f.metric, f.unit, d0.item_name, d1.element_name, d2.country_name, d3.indicator_name, d4.country_name, d5.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, donor, indicator, sex, institution, metric, unit, item_key, element_key, geography_key, indicator_key, organisation_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_investment` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_indicator` AS d3 ON d3.indicator_key = f.indicator_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_organisation` AS d4 ON d4.organisation_key = f.organisation_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d5 ON d5.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.donor, f.indicator, f.sex, f.institution, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.item_name, d1.element_name, d2.country_name, d3.indicator_name, d4.country_name, d5.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, donor, indicator, sex, institution, metric, unit, tier, data_level, source_id, place_scope, item_key, element_key, geography_key, indicator_key, organisation_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_investment` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_indicator` AS d3 ON d3.indicator_key = f.indicator_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_organisation` AS d4 ON d4.organisation_key = f.organisation_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d5 ON d5.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -3301,15 +3137,13 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.input_grain, f.metric, f.unit, d0.item_name, d1.element_name, d2.country_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, input_grain, metric, unit, item_key, element_key, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_land_inputs` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.input_grain, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.item_name, d1.element_name, d2.country_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, input_grain, metric, unit, tier, data_level, source_id, place_scope, item_key, element_key, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_land_inputs` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d0 ON d0.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d1 ON d1.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
   "fct_land_use": {
-   "disposition": "serving",
-   "classes": [
-    "ENV"
-   ],
+   "disposition": "unsupported",
+   "classes": [],
    "lineage_parent": null,
    "grain": "fct land use",
    "column_roles": {
@@ -3321,44 +3155,8 @@
     "area": "measure",
     "source_record_id": "attribute"
    },
-   "operations": {
-    "lookup": {
-     "supported": true,
-     "reason": ""
-    },
-    "latest": {
-     "supported": true,
-     "reason": ""
-    },
-    "series": {
-     "supported": true,
-     "reason": ""
-    },
-    "compare": {
-     "supported": true,
-     "reason": ""
-    },
-    "rank": {
-     "supported": true,
-     "reason": ""
-    },
-    "categorical": {
-     "supported": false,
-     "reason": "no categorical discriminator"
-    }
-   },
-   "coverage": {
-    "source": "",
-    "members": 0,
-    "min_year": null,
-    "max_year": null
-   },
-   "probe": {
-    "ok": true,
-    "error": "",
-    "sql": "SELECT f.value, f.time_key, d0.organisation_name, d1.land_use_code, d2.country_name FROM (SELECT area AS value, time_key, source_key, land_use_key, geo_key FROM `opentrace-prod-5ga4.mart_dev.fct_land_use` WHERE geo_key IN (SELECT geography_key FROM `opentrace-prod-5ga4.mart_dev.dim_geography` WHERE country_iso3 = 'KEN') AND (time_key = 2020 OR time_key IN (SELECT time_key FROM `opentrace-prod-5ga4.mart_dev.dim_time` WHERE year = 2020)) LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_land_use` AS d1 ON d1.land_use_key = f.land_use_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geo_key"
-   },
-   "readiness": "integration_verified"
+   "reason": "no indicator class lists or labels this table",
+   "readiness": "discovered"
   },
   "fct_machinery": {
    "disposition": "serving",
@@ -3428,7 +3226,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.item, f.element, f.metric, f.unit, d0.country_name, d1.item_name, d2.element_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, item, element, metric, unit, geography_key, item_key, element_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_machinery` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d1 ON d1.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d2 ON d2.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.year, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.item, f.element, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name, d1.item_name, d2.element_name, d3.organisation_name FROM (SELECT value, year, as_of_date, as_of_date_basis, country_iso3, item, element, metric, unit, tier, data_level, source_id, place_scope, geography_key, item_key, element_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_machinery` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d1 ON d1.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d2 ON d2.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d3 ON d3.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -3500,10 +3298,8 @@
    "readiness": "integration_verified"
   },
   "fct_pesticide": {
-   "disposition": "serving",
-   "classes": [
-    "INP"
-   ],
+   "disposition": "unsupported",
+   "classes": [],
    "lineage_parent": null,
    "grain": "fct pesticide",
    "column_roles": {
@@ -3511,7 +3307,7 @@
     "geo_key": "geo",
     "time_key": "time",
     "source_key": "lineage",
-    "product_key": "excluded",
+    "product_key": "key",
     "pest_key": "key",
     "unit_key": "key",
     "quantity": "measure",
@@ -3521,44 +3317,8 @@
     "treatment_misuse_flag": "attribute",
     "source_record_id": "attribute"
    },
-   "operations": {
-    "lookup": {
-     "supported": true,
-     "reason": ""
-    },
-    "latest": {
-     "supported": true,
-     "reason": ""
-    },
-    "series": {
-     "supported": true,
-     "reason": ""
-    },
-    "compare": {
-     "supported": true,
-     "reason": ""
-    },
-    "rank": {
-     "supported": true,
-     "reason": ""
-    },
-    "categorical": {
-     "supported": false,
-     "reason": "no categorical discriminator"
-    }
-   },
-   "coverage": {
-    "source": "",
-    "members": 0,
-    "min_year": null,
-    "max_year": null
-   },
-   "probe": {
-    "ok": true,
-    "error": "",
-    "sql": "SELECT f.value, f.application_frequency, f.eiq_score, f.eiq_field_use, f.time_key, d0.product_name, d1.organisation_name, d2.unit_code, d3.pest_name, d4.country_name FROM (SELECT quantity AS value, application_frequency, eiq_score, eiq_field_use, time_key, product_key, source_key, unit_key, pest_key, geo_key FROM `opentrace-prod-5ga4.mart_dev.fct_pesticide` WHERE geo_key IN (SELECT geography_key FROM `opentrace-prod-5ga4.mart_dev.dim_geography` WHERE country_iso3 = 'KEN') AND (time_key = 2020 OR time_key IN (SELECT time_key FROM `opentrace-prod-5ga4.mart_dev.dim_time` WHERE year = 2020)) LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_unit` AS d2 ON d2.unit_key = f.unit_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_pest` AS d3 ON d3.pest_key = f.pest_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d4 ON d4.geography_key = f.geo_key"
-   },
-   "readiness": "integration_verified"
+   "reason": "no indicator class lists or labels this table",
+   "readiness": "discovered"
   },
   "fct_population_dynamics": {
    "disposition": "serving",
@@ -3688,7 +3448,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.metric, f.price_type, f.price_source, f.currency, f.unit, d0.product_name, d1.organisation_name, d2.market_name, d3.unit_code, d4.country_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, metric, price_type, price_source, currency, unit, product_key, source_key, market_key, unit_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_prices` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' AND price_type = 'Value' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_market` AS d2 ON d2.market_key = f.market_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_unit` AS d3 ON d3.unit_key = f.unit_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d4 ON d4.geography_key = f.geography_key ORDER BY f.as_of_date DESC, f.month DESC"
+    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.metric, f.price_type, f.price_source, f.currency, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.product_name, d1.organisation_name, d2.market_name, d3.unit_code, d4.country_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, metric, price_type, price_source, currency, unit, tier, data_level, source_id, place_scope, product_key, source_key, market_key, unit_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_prices` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' AND price_type = 'Value' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_market` AS d2 ON d2.market_key = f.market_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_unit` AS d3 ON d3.unit_key = f.unit_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d4 ON d4.geography_key = f.geography_key ORDER BY f.as_of_date DESC, f.month DESC"
    },
    "readiness": "integration_verified"
   },
@@ -3769,7 +3529,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.element, f.metric, f.production_grain, f.area_unit, f.production_unit, f.unit, f.yield_unit, d0.product_name, d1.organisation_name, d2.country_name, d3.element_name, d4.season_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, country_iso3, element, metric, production_grain, area_unit, production_unit, unit, yield_unit, product_key, source_key, geography_key, element_key, season_key FROM `opentrace-prod-5ga4.mart_dev.fct_production` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d3 ON d3.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_season` AS d4 ON d4.season_key = f.season_key ORDER BY f.as_of_date DESC, f.month DESC"
+    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.element, f.metric, f.production_grain, f.area_unit, f.production_unit, f.unit, f.yield_unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.product_name, d1.organisation_name, d2.country_name, d3.element_name, d4.season_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, country_iso3, element, metric, production_grain, area_unit, production_unit, unit, yield_unit, tier, data_level, source_id, place_scope, product_key, source_key, geography_key, element_key, season_key FROM `opentrace-prod-5ga4.mart_dev.fct_production` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d0 ON d0.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d2 ON d2.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d3 ON d3.element_key = f.element_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_season` AS d4 ON d4.season_key = f.season_key ORDER BY f.as_of_date DESC, f.month DESC"
    },
    "readiness": "integration_verified"
   },
@@ -3838,7 +3598,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.unit, d0.country_name, d1.organisation_name FROM (SELECT value, as_of_date, as_of_date_basis, country_iso3, metric, unit, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_protected_areas` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.country_name, d1.organisation_name FROM (SELECT value, as_of_date, as_of_date_basis, country_iso3, metric, unit, tier, data_level, source_id, place_scope, geography_key, source_key FROM `opentrace-prod-5ga4.mart_dev.fct_protected_areas` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 1) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d1 ON d1.source_key = f.source_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -4022,7 +3782,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.depth, f.metric, f.unit, d0.organisation_name, d1.country_name FROM (SELECT value, as_of_date, as_of_date_basis, depth, metric, unit, source_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_soil_health` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.depth, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.organisation_name, d1.country_name FROM (SELECT value, as_of_date, as_of_date_basis, depth, metric, unit, tier, data_level, source_id, place_scope, source_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_soil_health` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -4161,7 +3921,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.element, f.trade_flow, f.trade_grain, f.border_point, f.product_name, f.metric, f.unit, d0.organisation_name, d1.country_name, d2.item_name, d3.element_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, country_iso3, element, trade_flow, trade_grain, border_point, product_name, metric, unit, source_key, geography_key, item_key, element_key FROM `opentrace-prod-5ga4.mart_dev.fct_trade` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d2 ON d2.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d3 ON d3.element_key = f.element_key ORDER BY f.as_of_date DESC, f.month DESC"
+    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.element, f.trade_flow, f.trade_grain, f.border_point, f.product_name, f.metric, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.organisation_name, d1.country_name, d2.item_name, d3.element_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, country_iso3, element, trade_flow, trade_grain, border_point, product_name, metric, unit, tier, data_level, source_id, place_scope, source_key, geography_key, item_key, element_key FROM `opentrace-prod-5ga4.mart_dev.fct_trade` WHERE country_iso3 = 'KEN' AND geo_level = 'country' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_item` AS d2 ON d2.item_key = f.item_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_element` AS d3 ON d3.element_key = f.element_key ORDER BY f.as_of_date DESC, f.month DESC"
    },
    "readiness": "integration_verified"
   },
@@ -4294,7 +4054,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.vegetation_grain, f.grid_id, f.unit, d0.organisation_name, d1.country_name FROM (SELECT value, as_of_date, as_of_date_basis, country_iso3, metric, vegetation_grain, grid_id, unit, source_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_vegetation` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
+    "sql": "SELECT f.value, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.vegetation_grain, f.grid_id, f.unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.organisation_name, d1.country_name FROM (SELECT value, as_of_date, as_of_date_basis, country_iso3, metric, vegetation_grain, grid_id, unit, tier, data_level, source_id, place_scope, source_key, geography_key FROM `opentrace-prod-5ga4.mart_dev.fct_vegetation` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d0 ON d0.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d1 ON d1.geography_key = f.geography_key ORDER BY f.as_of_date DESC"
    },
    "readiness": "integration_verified"
   },
@@ -4371,7 +4131,7 @@
    "probe": {
     "ok": true,
     "error": "",
-    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.area_unit, f.production_unit, f.yield_unit, d0.admin_1_name, d1.product_name, d2.organisation_name, d3.season_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, country_iso3, metric, area_unit, production_unit, yield_unit, geography_key, product_key, source_key, season_key FROM `opentrace-prod-5ga4.mart_dev.fct_yield` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d1 ON d1.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d2 ON d2.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_season` AS d3 ON d3.season_key = f.season_key ORDER BY f.as_of_date DESC, f.month DESC"
+    "sql": "SELECT f.value, f.year, f.month, f.as_of_date, f.as_of_date_basis, f.country_iso3, f.metric, f.area_unit, f.production_unit, f.yield_unit, f.tier, f.data_level, f.source_id, f.place_scope, d0.admin_1_name, d1.product_name, d2.organisation_name, d3.season_name FROM (SELECT value, year, month, as_of_date, as_of_date_basis, country_iso3, metric, area_unit, production_unit, yield_unit, tier, data_level, source_id, place_scope, geography_key, product_key, source_key, season_key FROM `opentrace-prod-5ga4.mart_dev.fct_yield` WHERE country_iso3 = 'KEN' AND as_of_date BETWEEN DATE '2020-01-01' AND DATE '2020-12-31' ORDER BY as_of_date DESC, month DESC LIMIT 50) AS f LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_geography` AS d0 ON d0.geography_key = f.geography_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_product` AS d1 ON d1.product_key = f.product_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_source` AS d2 ON d2.source_key = f.source_key LEFT JOIN `opentrace-prod-5ga4.mart_dev.dim_season` AS d3 ON d3.season_key = f.season_key ORDER BY f.as_of_date DESC, f.month DESC"
    },
    "readiness": "integration_verified"
   },
@@ -4506,14 +4266,6 @@
    "table_yaml": []
   },
   {
-   "table": "fct_fertilizer",
-   "kind": "class_membership",
-   "taxonomy": [
-    "INP"
-   ],
-   "table_yaml": []
-  },
-  {
    "table": "fct_forestry",
    "kind": "class_membership",
    "taxonomy": [
@@ -4560,14 +4312,6 @@
    "kind": "class_membership",
    "taxonomy": [
     "SOIL"
-   ],
-   "table_yaml": []
-  },
-  {
-   "table": "fct_pesticide",
-   "kind": "class_membership",
-   "taxonomy": [
-    "INP"
    ],
    "table_yaml": []
   },
